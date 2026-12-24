@@ -14,7 +14,8 @@ export function About() {
           创作应用，现在更关心人在三维空间里怎样移动、选取和操作物体。
         </p>
         <p>
-          这组交互原型用 AI 辅助开发，鼠标和触屏都可以体验。月面探索还支持 WebXR，头显操作有待实机验证。
+          这里的五个原型使用 AI 辅助开发。可以拆开发动机看结构，也可以沿着岛上的路线点亮灯塔。月面探索支持
+          WebXR，头显操作有待实机验证。
         </p>
         <a className="pill outline" href="./Lvsi-XR.pdf" download>
           <Download size={16} />
@@ -29,6 +30,10 @@ export function About() {
         <div>
           <dt>空间交互</dt>
           <dd>WebXR · 射线拾取 · 装配吸附</dd>
+        </div>
+        <div>
+          <dt>三维美术</dt>
+          <dd>硬表面建模 · 场景搭建 · Blender 渲染</dd>
         </div>
         <div>
           <dt>前端开发</dt>

@@ -1,8 +1,11 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { BookOpen, Check, Gamepad2, Link2, Expand, Minimize, X } from 'lucide-react'
+import { BookOpen, Check, Gamepad2, Link2, Expand, Minimize, PlayCircle, X } from 'lucide-react'
+import { Film } from '@/labs/Film'
 import type { Lab } from '@/data/projects'
 
 const scenes = {
+  jet: lazy(() => import('@/labs/jet')),
+  island: lazy(() => import('@/labs/island')),
   lunar: lazy(() => import('@/labs/lunar')),
   assembly: lazy(() => import('@/labs/assembly')),
   particles: lazy(() => import('@/labs/particles')),
@@ -24,6 +27,52 @@ class Boundary extends Component<{ children: ReactNode }> {
   }
 }
 
+function Gallery({ lab }: { lab: Lab }) {
+  const [page, setPage] = useState(0)
+  const [film, showFilm] = useState(false)
+  if (!('gallery' in lab))
+    return <img src={'./works/' + lab.id + '.webp'} alt={lab.title + '实际运行截图'} />
+  const [cover, caption] = lab.gallery[page]
+  return (
+    <figure className="lab-gallery">
+      {film ? (
+        <Film id={lab.id} play />
+      ) : (
+        <a
+          href={'./works/' + cover + '.webp'}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={'打开大图，' + caption}
+        >
+          <img src={'./works/' + cover + '.webp'} alt={caption} />
+          <Expand size={18} />
+        </a>
+      )}
+      <figcaption aria-live="polite">{film ? 'WebGL 实拍 · 静音演示' : caption}</figcaption>
+      <div role="group" aria-label="选择作品图片">
+        {lab.gallery.map(([id, name], i) => (
+          <button
+            key={id}
+            title={name}
+            aria-label={name}
+            aria-pressed={!film && page === i}
+            onClick={() => {
+              showFilm(false)
+              setPage(i)
+            }}
+          >
+            <img src={'./works/' + id + '.webp'} alt="" />
+          </button>
+        ))}
+      </div>
+      <button className="lab-play" aria-pressed={film} onClick={() => showFilm(!film)}>
+        <PlayCircle size={17} />
+        {film ? '返回图片' : '播放演示短片 · ' + (lab.id === 'jet' ? 23 : 24) + ' 秒'}
+      </button>
+    </figure>
+  )
+}
+
 export function ProjectDialog({ lab, onClose }: { lab: Lab; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [info, showInfo] = useState(false)
@@ -36,6 +85,7 @@ export function ProjectDialog({ lab, onClose }: { lab: Lab; onClose: () => void 
     const old = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     dlg.showModal()
+    dlg.querySelector('h2')?.focus({ preventScroll: true })
     return () => {
       dlg.close()
       document.body.style.overflow = old
@@ -71,7 +121,9 @@ export function ProjectDialog({ lab, onClose }: { lab: Lab; onClose: () => void 
     >
       <div className="lab-shell">
         <div className="lab-header">
-          <h2 id="lab-title">{lab.title}</h2>
+          <h2 id="lab-title" tabIndex={-1}>
+            {lab.title}
+          </h2>
           <button onClick={() => showInfo(!info)}>
             {info ? <Gamepad2 size={17} /> : <BookOpen size={16} />}
             {info ? '返回体验' : '实现说明'}
@@ -113,7 +165,7 @@ export function ProjectDialog({ lab, onClose }: { lab: Lab; onClose: () => void 
           </div>
           {info && (
             <article className="lab-info">
-              <img src={'./works/' + lab.id + '.webp'} alt={lab.title + '实际运行截图'} />
+              <Gallery lab={lab} />
               <div className="lab-copy">
                 <span>{lab.tags.join(' · ')} / AI 辅助开发原型</span>
                 <h3>交互设计</h3>
@@ -124,6 +176,12 @@ export function ProjectDialog({ lab, onClose }: { lab: Lab; onClose: () => void 
                 <p>{lab.controls}</p>
                 <h3>试一试</h3>
                 <p>{lab.check}</p>
+                {'note' in lab && (
+                  <a className="pill outline lab-note" href={'#notes/' + lab.note}>
+                    <BookOpen size={16} />
+                    阅读制作笔记
+                  </a>
+                )}
               </div>
             </article>
           )}

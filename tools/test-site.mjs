@@ -53,7 +53,119 @@ try {
   )
   assert.equal(await select('a[href^="mailto:"]').first().getAttribute('href'), 'mailto:3302688297@qq.com')
   await text('查看作品').click()
-  assert.equal(await select('.project').count(), 3)
+  assert.equal(await select('.project').count(), 5)
+  assert.equal(
+    await select('.project img').evaluateAll((list) =>
+      list.every((el) => el.complete && el.naturalWidth > 400),
+    ),
+    true,
+  )
+  await btn('三维美术').click()
+  assert.equal(await select('.project').count(), 2)
+  await select('.project[href="#works/jet"]').click()
+  const jet = select('.vx canvas')
+  await select('.vx-dock').waitFor()
+  await btn('尾喷口').click()
+  const throttle = select('.vx-power input')
+  await throttle.press('Home')
+  assert.equal(await throttle.inputValue(), '0')
+  const off = await jet.screenshot()
+  await throttle.press('End')
+  assert.equal(await throttle.inputValue(), '100')
+  assert(!off.equals(await jet.screenshot()), 'Power should alter the jet picture')
+  await btn('剖视').click()
+  const flow = btn('气流示意')
+  assert.equal(await flow.getAttribute('aria-pressed'), 'true')
+  await flow.click()
+  assert.equal(await flow.getAttribute('aria-pressed'), 'false')
+  await flow.click()
+  await btn('播放转子动画').click()
+  await btn('暂停转子动画').click()
+  await jet.press('e')
+  await btn('组装').waitFor()
+  for (const name of ['进气罩', '风扇', '压气机', '燃烧室', '涡轮', '喷口']) {
+    await btn(name).click()
+    assert.equal(await btn(name).getAttribute('aria-pressed'), 'true')
+    assert((await select('.vx-bottom p').innerText()).length > 8)
+  }
+  await jet.press('w')
+  assert.equal(
+    await select('.vx-actions button[aria-label="线框模式"]').getAttribute('aria-pressed'),
+    'true',
+  )
+  await jet.press('Home')
+  await btn('单独查看压气机').click()
+  await btn('组装').click()
+  await btn('自动演示').click()
+  await btn('结束演示').waitFor()
+  await jet.press('ArrowRight')
+  await btn('自动演示').waitFor()
+
+  async function gallery(id, slug) {
+    await btn('实现说明').click()
+    assert.equal(await select('.lab-gallery div button').count(), 5)
+    for (const thumb of await select('.lab-gallery div button').all()) {
+      await thumb.click()
+      assert.equal(await thumb.getAttribute('title'), await select('.lab-gallery figcaption').innerText())
+      await select('.lab-gallery a img').evaluate((img) => img.decode())
+    }
+    const play = select('.lab-play')
+    const playable = await page.evaluate(() =>
+      document.createElement('video').canPlayType('video/mp4; codecs="avc1.64001f"'),
+    )
+    await play.click()
+    if (playable) {
+      assert.equal(await select('video').getAttribute('src'), './works/' + id + '.mp4')
+      await page.waitForFunction(() => document.querySelector('video')?.currentTime > 0)
+      const seconds = await select('video').evaluate((v) => v.duration)
+      assert(Math.abs(seconds - (id === 'jet' ? 23 : 24)) < 0.15)
+    }
+    await play.click()
+    assert.equal(await select('.lab-note').getAttribute('href'), '#notes/' + slug)
+    await btn('返回体验').click()
+  }
+  await gallery('jet', 'vx-07-breakdown')
+  await close()
+  await select('.project[href="#works/island"]').click()
+  await select('.isle-actions').waitFor()
+  const islandHint = select('.isle-bottom [role="status"]')
+  const step = async (name) => {
+    await btn(name).click()
+    await select('.isle-route button:enabled').first().waitFor({ timeout: 30000 })
+  }
+  await btn('手动行走').click()
+  const manualCanvas = select('.isle canvas')
+  const fromPier = await manualCanvas.screenshot()
+  await manualCanvas.press('w', { delay: 350 })
+  assert(!fromPier.equals(await manualCanvas.screenshot()))
+  await btn('自动寻路').click()
+  await btn('点亮灯塔').click()
+  assert.match(await islandHint.innerText(), /尚未放下/)
+  await btn('灰盒').click()
+  assert.match(await select('.isle-key').innerText(), /未接通/)
+  await step('放下吊桥')
+  assert.match(await select('.isle-key').innerText(), /已接通/)
+  await btn('点亮灯塔').click()
+  assert.match(await islandHint.innerText(), /还缺灯油/)
+  await btn('实景').click()
+  await btn('跟随角色').click()
+  await step('取灯油')
+  await step('点亮灯塔')
+  assert.match(await islandHint.innerText(), /灯塔已点亮/)
+  assert.equal(await btn('切换昼夜').getAttribute('aria-pressed'), 'true')
+  await btn('切换昼夜').click()
+  await btn('重新出发').click()
+  assert.match(await select('.isle-goal').innerText(), /0 \/ 3/)
+  await step('前往渔村')
+  await step('前往风车')
+  await step('前往灯塔')
+  assert.match(await select('.isle-goal').innerText(), /3 \/ 3/)
+  await btn('手动行走').click()
+  assert.match(await select('.isle-help p').innerText(), /引航完成/)
+  await btn('自动寻路').click()
+  await gallery('island', 'tidewatch-layout')
+  await close()
+  console.log('Three-dimensional art: controls, six modules, both routes, dusk and galleries passed.')
   await btn('空间交互').click()
   assert.equal(await select('.project').count(), 2)
   await select('.project').first().click()
@@ -97,17 +209,35 @@ try {
   const articles = await select('.rows a').evaluateAll((links) =>
     links.map((a) => [a.href, a.querySelector('h3').textContent]),
   )
-  assert.equal(articles.length, 7)
+  assert.equal(articles.length, 9)
   for (const [href, heading] of articles) {
     await page.goto(href)
     await page.getByRole('heading', { level: 1, name: heading, exact: true }).waitFor()
+  }
+  for (const [slug, lab] of [
+    ['vx-07-breakdown', 'jet'],
+    ['tidewatch-layout', 'island'],
+  ]) {
+    console.log('Reviewing article', slug)
+    await page.goto(url + '#notes/' + slug)
+    const figures = select('article figure img')
+    await figures.first().waitFor()
+    for (const img of await figures.all()) {
+      await img.scrollIntoViewIfNeeded()
+      await page.waitForFunction((el) => el.complete && el.naturalWidth > 400, await img.elementHandle())
+    }
+    await select('article a[href="#works/' + lab + '"]').click()
+    await btn('实现说明').click()
+    await select('.lab-note').click()
+    await page.waitForURL(url + '#notes/' + slug)
+    await select('article h1').waitFor()
   }
   await page.goto(url + '#notes/assembly-projection')
   await text('体验镜头装配训练').click()
   await select('.assembly-lab canvas').waitFor()
   await close()
   await page.waitForURL(url + '#notes/assembly-projection')
-  console.log('Desktop: header, download, project filters, three demos and seven notes passed.')
+  console.log('Desktop: header, download, project filters, five demos and nine notes passed.')
   const mobile = await browser.newPage({
     viewport: { width: 375, height: 812 },
     isMobile: true,
@@ -119,6 +249,8 @@ try {
   await mobile.getByRole('link', { name: '精选作品' }).tap()
   assert(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   for (const [name, scene] of [
+    ['jet', '.vx-dock'],
+    ['island', '.isle-bottom'],
     ['lunar', '.lunar-nav'],
     ['assembly', '.assembly-tools'],
     ['particles', '.particle-controls'],
@@ -126,6 +258,23 @@ try {
     await mobile.goto(url + '#works/' + name)
     const box = await mobile.locator(scene).boundingBox()
     assert(box && box.x >= 0 && box.x + box.width <= 375 && box.y + box.height <= 812, name)
+    if (name === 'jet') {
+      await mobile.locator('.vx-switch').tap()
+      const expanded = await mobile.locator('.vx-dock').boundingBox()
+      assert(expanded.x >= 0 && expanded.x + expanded.width <= 375)
+      await mobile.getByRole('button', { name: '燃烧室', exact: true }).tap()
+      await mobile.locator('.vx-switch').tap()
+    }
+    if (name === 'island') {
+      await mobile.getByRole('button', { name: '手动行走', exact: true }).tap()
+      const stick = mobile.locator('.isle-stick')
+      const bounds = await stick.boundingBox()
+      assert(bounds.x >= 0 && bounds.y + bounds.height < 812)
+      await stick.tap({ position: { x: 39, y: 12 } })
+      await mobile.getByRole('button', { name: '自动寻路', exact: true }).tap()
+      await mobile.getByRole('button', { name: '灰盒', exact: true }).tap()
+      await mobile.locator('.isle-key').waitFor()
+    }
     await mobile.getByRole('button', { name: '关闭作品' }).tap()
   }
   console.log('Mobile: navigation and direct links passed.')
@@ -140,7 +289,18 @@ try {
   await mobile.locator('.display-model img').waitFor()
   await mobile.waitForLoadState('networkidle')
   assert(await mobile.locator('.display-model img').evaluate((img) => img.naturalWidth > 400))
-  await mobile.locator('.project').first().tap()
+  for (const name of ['jet', 'island']) {
+    await mobile.goto(url + '#works/' + name)
+    await mobile.locator('.lab-fallback video').waitFor()
+    assert.equal(
+      await mobile.locator('.lab-fallback video').getAttribute('poster'),
+      './works/' + name + '.webp',
+    )
+    await mobile.getByRole('button', { name: '实现说明' }).tap()
+    await mobile.locator('.lab-gallery a img').waitFor()
+    await mobile.getByRole('button', { name: '关闭作品' }).tap()
+  }
+  await mobile.locator('.project[href="#works/lunar"]').tap()
   await mobile.getByText(/无法加载月面场景/).waitFor()
   await mobile.getByRole('button', { name: '实现说明' }).tap()
   await mobile.locator('.lab-copy').waitFor()

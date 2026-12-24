@@ -1,5 +1,6 @@
 import { useLayoutEffect } from 'react'
 import { ArrowLeft, Clock, Play } from 'lucide-react'
+import { labs } from '@/data/projects'
 import type { ContentBlock, Post } from '@/data/posts'
 
 // 行内格式解析：**bold** 和 `code`
@@ -29,6 +30,22 @@ function renderInline(text: string) {
 
 function Block({ block }: { block: ContentBlock }) {
   switch (block.type) {
+    case 'image':
+      return (
+        <figure className="my-3">
+          <a href={'./works/' + block.id + '.webp'} target="_blank" rel="noreferrer">
+            <img
+              src={'./works/' + block.id + '.webp'}
+              alt={block.caption}
+              width={1600}
+              height={900}
+              loading="lazy"
+              className="rounded-xl w-full"
+            />
+          </a>
+          <figcaption className="text-sm text-gray-400 mt-3 leading-relaxed">{block.caption}</figcaption>
+        </figure>
+      )
     case 'h2':
       return (
         <h2 className="text-xl sm:text-2xl font-medium mt-10 mb-4" style={{ color: '#f2f5ff' }}>
@@ -152,7 +169,7 @@ export function NoteReader({ post, onBack }: { post: Post; onBack: () => void })
         {post.lab && (
           <a className="pill primary mb-8" href={'#works/' + post.lab}>
             <Play size={15} />
-            体验{post.lab === 'assembly' ? '镜头装配训练' : '星云粒子场'}
+            体验{labs.find((lab) => lab.id === post.lab)?.title}
           </a>
         )}
 

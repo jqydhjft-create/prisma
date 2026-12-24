@@ -1,9 +1,19 @@
 import { useState } from 'react'
-import { ArrowUpRight, ChevronDown, Github, BookOpen, Box, Glasses, Orbit } from 'lucide-react'
+import {
+  ArrowUpRight,
+  ChevronDown,
+  Github,
+  BookOpen,
+  Box,
+  Glasses,
+  Orbit,
+  Fan,
+  Sailboat,
+} from 'lucide-react'
 import { archive, labs } from '@/data/projects'
 
-const filters = ['全部', '空间交互', '实时渲染', '应用开发']
-const icons = { lunar: Glasses, assembly: Box, particles: Orbit }
+const filters = ['全部', '三维美术', '空间交互', '实时渲染', '应用开发']
+const icons = { jet: Fan, island: Sailboat, lunar: Glasses, assembly: Box, particles: Orbit }
 
 export function Works() {
   const [filter, select] = useState(filters[0])
@@ -36,7 +46,7 @@ export function Works() {
           .map((lab) => {
             const Icon = icons[lab.id]
             return (
-              <a key={lab.id} className="project" href={'#works/' + lab.id}>
+              <a key={lab.id} className="project" data-category={lab.category} href={'#works/' + lab.id}>
                 <div className="shot">
                   <img alt="" src={'./works/' + lab.id + '.webp'} />
                   <span>
@@ -50,6 +60,13 @@ export function Works() {
                     <ArrowUpRight size={22} />
                   </h3>
                   <p>{lab.description}</p>
+                  {'gallery' in lab && (
+                    <ul className="art-skills">
+                      {lab.tags.map((t) => (
+                        <li key={t}>{t}</li>
+                      ))}
+                    </ul>
+                  )}
                   <span className="enter">
                     在线体验 <ArrowUpRight size={15} />
                   </span>

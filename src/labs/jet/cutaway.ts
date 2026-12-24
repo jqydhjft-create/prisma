@@ -1,0 +1,53 @@
+import * as T from 'three'
+import type { turbofan } from './model'
+
+// Remove a quadrant from the casing only, keeping the rotating assembly intact.
+// Share the section materials by finish, independent of transform or part count.
+export function sectionView({ groups }: ReturnType<typeof turbofan>, renderer: T.WebGLRenderer) {
+  const planes = [new T.Plane(new T.Vector3(0, -1, 0), 0), new T.Plane(new T.Vector3(0, 0, -1), 0)]
+  const originals = new Map<T.Mesh, T.MeshStandardMaterial>()
+  const cut = new Map<T.MeshStandardMaterial, T.MeshStandardMaterial>()
+  for (const shell of [
+    groups[0],
+    groups[2].getObjectByName('Upper half')!,
+    groups[3],
+    groups[4].getObjectByName('Exhaust casing')!,
+    groups[5],
+  ]) {
+    shell.traverse((o) => {
+      if (!(o instanceof T.Mesh)) return
+      originals.set(o, o.material)
+    })
+  }
+  let enabled = false
+  return {
+    set(active: boolean, wire: boolean) {
+      if (active === enabled) {
+        for (const variant of cut.values()) variant.wireframe = wire
+        return
+      }
+      enabled = active
+      renderer.localClippingEnabled = active
+      originals.forEach((mat, mesh) => {
+        if (!active) {
+          mesh.material = mat
+          return
+        }
+        let variant = cut.get(mat)
+        if (!variant) {
+          variant = mat.clone()
+          variant.clippingPlanes = planes
+          variant.clipIntersection = true
+          variant.clipShadows = true
+          cut.set(mat, variant)
+        }
+        variant.wireframe = wire
+        mesh.material = variant
+      })
+    },
+    dispose() {
+      originals.forEach((mat, mesh) => (mesh.material = mat))
+      cut.forEach((m) => m.dispose())
+    },
+  }
+}

@@ -67,7 +67,9 @@ def build():
             buffer.seek(0)
             c.drawImage(ImageReader(buffer), LEFT, H-y-height, width, height)
         x = LEFT+170
-        text(x, y+12, title, 12.8, INK, bold=True)
+        source_link = f"{GITHUB}/prisma/tree/feat/xr-portfolio/src/labs/{slug}"
+        c.linkURL(source_link, (LEFT, H-y-height, LEFT+width, H-y), relative=0, thickness=0)
+        text(x, y+12, title, 12.8, INK, bold=True, link=source_link)
         text(RIGHT, y+12, tools, 9.3, BLUE, right=True, bold=True)
         for i, detail in enumerate(details):
             text(x, y+35+i*18, detail)
@@ -76,7 +78,7 @@ def build():
         text(LEFT, y, title, 11.8, INK, bold=True)
         text(LEFT+111, y, stack, 9.5, GRAY)
         text(RIGHT, y, f"github.com/jqydhjft-create/{repo}", 9.3, BLUE,
-             right=True, link=f"{GITHUB}/{repo}")
+             right=True, link=f"{GITHUB}/{repo}" + ("/tree/feat/xr-portfolio" if repo=="prisma" else ""))
         text(LEFT, y+18, detail)
 
     line(32, BLUE, 3)
@@ -85,43 +87,48 @@ def build():
     text(134, 82, "虚拟现实技术专业在读", 10.5, BODY)
     text(RIGHT, 61, EMAIL, 10.5, BLUE, right=True, link=f"mailto:{EMAIL}")
     text(RIGHT, 82, GITHUB.removeprefix("https://"), 10.5, BLUE, right=True, link=GITHUB)
-    text(LEFT, 114, "我用浏览器搭建三维场景，探索如何让用户在虚拟空间里辨认方向、选取物体和完成装配。")
+    text(LEFT, 114, "关注实时三维与空间交互，尝试把机械结构、场景动线和操作反馈做成能在浏览器中体验的作品。")
 
-    section(157, "三维交互项目", "交互原型均使用 AI 辅助开发")
-    lab(176, "lunar", "月面探索", "WebXR  /  Three.js", [
+    section(157, "三维交互与美术", "AI 辅助开发原型   /   点击项目图查看源码")
+    lab(176, "jet", "VX-07 喷气式发动机", "Three.js  /  GLSL  /  Blender", [
+        "用旋转截面和参数曲面构建进气罩、扭转扇叶与分层机匣。",
+        "可分解六组部件，剖视机匣并切换气流示意与线框。",
+        "推力联动转子、喷口和体积尾焰，另用 Cycles 渲染静帧。",
+    ])
+    line(277)
+    lab(291, "island", "潮汐岛 · 灯塔引航", "关卡设计  /  场景搭建", [
+        "通过台地高差、风车和灯塔组织地标，设计两种任务顺序。",
+        "道路、灰盒和角色共用一张通行图，支持寻路与手动行走。",
+        "按海岸距离绘制浅滩与浪花，用昼夜切换反馈点灯进度。",
+    ])
+    line(392)
+    lab(406, "lunar", "月面探索", "WebXR  /  Three.js", [
         "在月面设置三个传送点，鼠标和手柄共用射线选点逻辑。",
         "传送时移动相机的父节点，保留头显追踪的局部位姿。",
         "用实例化绘制重复岩石。头显模式尚待实机验证。",
     ])
-    line(277)
-    lab(291, "assembly", "镜头装配训练", "TypeScript  /  Raycaster", [
-        "用程序生成 35 mm 定焦镜头，分四步将零件装入卡口。",
-        "射线拾取零件后，将拖动量投影到光轴，限制移动方向。",
-        "零件对齐后松手即可吸附。选错零件时提示正确安装顺序。",
-    ])
-    line(392)
-    lab(406, "particles", "星云粒子场", "WebGL 2  /  GLSL", [
-        "用单个点云绘制星云，在顶点着色器中计算粒子的运动。",
-        "拖动指针可吸引或扰动粒子，片元着色器控制光点边缘。",
-        "将粒子数量从 5 万逐级调至 60 万，可观察实时帧率变化。",
-    ])
+    text(LEFT, 514, "其他交互作品", 10.1, INK, bold=True)
+    text(LEFT+91, 514, "镜头装配训练  /  射线拾取与吸附", 9.9, BLUE,
+         link=f"{GITHUB}/prisma/tree/feat/xr-portfolio/src/labs/assembly")
+    text(LEFT+300, 514, "星云粒子场  /  GPU 粒子与指针交互", 9.9, BLUE,
+         link=f"{GITHUB}/prisma/tree/feat/xr-portfolio/src/labs/particles")
 
-    section(538, "Web 开发项目")
-    project(564, "Lvsi Portfolio", "React  /  Three.js  /  Vite",
+    section(557, "Web 开发项目")
+    project(582, "Lvsi Portfolio", "React  /  Three.js  /  Vite",
             "用参数化曲面构造头显模型，以着色器模拟面罩反射。图形加速不可用时，页面展示静态预览。", "prisma")
-    project(613, "TeamFlow", "Vue 3  /  FastAPI  /  MySQL",
+    project(629, "TeamFlow", "Vue 3  /  FastAPI  /  MySQL",
             "为团队看板实现拖拽和键盘跨列排序。筛选任务时暂停排序，避免改变隐藏任务的位置。", "Teamflow")
-    project(662, "StoryForge AI", "React  /  TypeScript  /  PWA",
+    project(676, "StoryForge AI", "React  /  TypeScript  /  PWA",
             "把长篇故事创作拆为可逐步确认的流程，支持逐章审阅情节连续性，保存到本地后可恢复进度。", "StoryForgeAI")
 
-    section(731, "技术能力")
+    section(737, "技术能力")
     for i, (label, detail) in enumerate([
-        ("空间交互与渲染", "Three.js、WebXR、WebGL 2、GLSL、射线拾取、轴向约束与吸附"),
+        ("交互与三维美术", "Three.js、WebXR、GLSL、硬表面建模、机械动画、关卡灰盒、Blender"),
         ("前端与工程化", "TypeScript、React、Vue 3、Vite、Git"),
         ("后端与部署", "Python、FastAPI、MySQL、Docker"),
     ]):
-        text(LEFT, 757+i*21, label, 10.5, INK, bold=True)
-        text(LEFT+111, 757+i*21, detail)
+        text(LEFT, 760+i*20, label, 10.5, INK, bold=True)
+        text(LEFT+111, 760+i*20, detail)
     c.showPage()
     c.save()
 
