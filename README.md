@@ -2,6 +2,11 @@
 
 中文求职作品集。页面使用 React、TypeScript、Vite 和 Three.js，五个原型均使用 AI 辅助开发。首屏头显和作品场景可实时操作。没有 WebGL 2 时首屏保留渲染图，作品可查看截图和实现说明。
 
+| [VX-07 喷气式发动机](src/labs/jet/README.md) | [潮汐岛 · 灯塔引航](src/labs/island/README.md) |
+| --- | --- |
+| [![硬表面建模、结构拆解与实时尾焰](public/works/jet.webp)](src/labs/jet/README.md) | [![从渔村出发，过桥点亮灯塔](public/works/island.webp)](src/labs/island/README.md) |
+| [23 秒演示](public/works/jet.mp4) · [剖视和分解图](src/labs/jet/README.md) | [24 秒演示](public/works/island.mp4) · [灰盒和路线验证](src/labs/island/README.md) |
+
 ## 本地运行
 
 推荐 Node.js 22.12 或更高版本。Windows 可直接双击 `启动网站.bat`，也可以在项目根目录执行以下命令。

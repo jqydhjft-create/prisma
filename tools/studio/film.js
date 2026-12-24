@@ -18,7 +18,7 @@ const factor = innerWidth / 1920
 const fail = () => {
   throw Error('No WebGL 2 device')
 }
-const stage = setup(raw, fail)
+const stage = setup(raw, fail, true)
 const { renderer, camera, scene } = stage
 stage.suspend(true)
 renderer.setPixelRatio(1)

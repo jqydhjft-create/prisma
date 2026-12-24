@@ -17,7 +17,8 @@ const browser = await chromium.launch({
 })
 try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 820 }, reducedMotion: 'reduce' })
-  page.setDefaultTimeout(15000)
+  // CPU-only runners can take longer to compile a new WebGL shader variant.
+  page.setDefaultTimeout(process.env.CI ? 45000 : 15000)
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('response', (r) => {
     if (r.status() >= 400) errors.push([r.status(), r.url()])
@@ -81,6 +82,7 @@ try {
   await flow.click()
   await btn('播放转子动画').click()
   await btn('暂停转子动画').click()
+  await btn('播放转子动画').waitFor()
   await jet.press('e')
   await btn('组装').waitFor()
   for (const name of ['进气罩', '风扇', '压气机', '燃烧室', '涡轮', '喷口']) {
@@ -89,10 +91,7 @@ try {
     assert((await select('.vx-bottom p').innerText()).length > 8)
   }
   await jet.press('w')
-  assert.equal(
-    await select('.vx-actions button[aria-label="线框模式"]').getAttribute('aria-pressed'),
-    'true',
-  )
+  assert.equal(await select('.vx-actions button[aria-label="线框模式"]').getAttribute('aria-pressed'), 'true')
   await jet.press('Home')
   await btn('单独查看压气机').click()
   await btn('组装').click()
@@ -100,6 +99,8 @@ try {
   await btn('结束演示').waitFor()
   await jet.press('ArrowRight')
   await btn('自动演示').waitFor()
+  await btn('播放转子动画').waitFor()
+  assert.equal(await throttle.inputValue(), '100', 'Stop restores the original throttle')
 
   async function gallery(id, slug) {
     await btn('实现说明').click()

@@ -3,7 +3,7 @@ import { orbit, setup } from '../stage'
 import { turbofan } from './model'
 import { streamlines } from './flow'
 import { sectionView } from './cutaway'
-import { studio } from './studio'
+import { studio, captureFinishes } from './studio'
 import { afterburner } from './plume'
 import { instancePetals, rig, shot } from './rig'
 
@@ -22,12 +22,13 @@ export function runJet(canvas: HTMLCanvasElement, send: (state: Controls) => voi
   const stage = setup(canvas, fail)
   const { renderer, scene, camera, signal, motion } = stage
   const compact = canvas.clientWidth < 661
-  const light = studio(renderer, scene)
+  const light = studio(renderer, scene, stage.software)
   const engine = turbofan()
   const sync = instancePetals(engine)
+  const finishes = stage.software ? captureFinishes(renderer, scene, engine.model) : null
   const section = sectionView(engine, renderer)
   const flow = streamlines(scene)
-  const exhaust = afterburner(scene, compact)
+  const exhaust = afterburner(scene, compact, stage.software)
   scene.add(engine.model)
   const frame = rig(camera)
   const state = { ...initial, paused: motion.matches }
@@ -39,7 +40,8 @@ export function runJet(canvas: HTMLCanvasElement, send: (state: Controls) => voi
   let playhead = 0,
     index = -1
   let active = 0
-  let previousPower = state.power
+  let previousPower = state.power,
+    previousPause = state.paused
   function emit() {
     send({ ...state })
     stage.invalidate()
@@ -47,6 +49,8 @@ export function runJet(canvas: HTMLCanvasElement, send: (state: Controls) => voi
   function stopTour() {
     if (!state.show) return
     state.show = false
+    state.paused = previousPause
+    state.power = previousPower
     emit()
   }
   function focus(part: number) {
@@ -75,11 +79,13 @@ export function runJet(canvas: HTMLCanvasElement, send: (state: Controls) => voi
     stopTour()
     state.wire = !state.wire
     engine.wireframe(state.wire)
+    finishes?.wireframe(state.wire)
     emit()
   }
   function pause() {
+    const paused = !state.paused
     stopTour()
-    state.paused = !state.paused
+    state.paused = paused
     emit()
   }
   function home() {
@@ -103,7 +109,9 @@ export function runJet(canvas: HTMLCanvasElement, send: (state: Controls) => voi
     }
     state.wire = false
     engine.wireframe(false)
+    finishes?.wireframe(false)
     previousPower = state.power
+    previousPause = state.paused
     state.power = 83
     state.paused = false
     state.show = true
@@ -114,8 +122,7 @@ export function runJet(canvas: HTMLCanvasElement, send: (state: Controls) => voi
   function animateTour(dt: number) {
     playhead += dt
     if (playhead > 24.74) {
-      state.show = false
-      state.power = previousPower
+      stopTour()
       focus(0)
       return
     }
@@ -140,7 +147,7 @@ export function runJet(canvas: HTMLCanvasElement, send: (state: Controls) => voi
     'change',
     () => {
       if (motion.matches) {
-        state.show = false
+        stopTour()
         state.paused = true
         emit()
       }
@@ -218,9 +225,9 @@ export function runJet(canvas: HTMLCanvasElement, send: (state: Controls) => voi
       engine.compressor.rotation.x -= dt * active * 8.321
       engine.turbine.rotation.x -= dt * active * 8.321
     }
+    engine.pose(open, power * lit)
     section.set(!state.open && state.part === 4, state.wire)
     flow(state.paused ? 0 : dt, power, state.flow && !state.wire && !state.open && state.part === 4)
-    engine.pose(open, power * lit)
     sync()
     exhaust.tick(time, power, state.wire ? 0 : lit * Math.sqrt(power))
     for (const [i, part] of engine.groups.entries())
@@ -251,6 +258,7 @@ export function runJet(canvas: HTMLCanvasElement, send: (state: Controls) => voi
     suspend: stage.suspend,
     dispose() {
       section.dispose()
+      finishes?.dispose()
       light.dispose()
       stage.dispose()
     },

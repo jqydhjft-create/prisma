@@ -1,7 +1,7 @@
 import * as T from 'three'
 import plume from './plume.frag?raw'
 
-export function afterburner(scene: T.Scene, compact: boolean) {
+export function afterburner(scene: T.Scene, compact: boolean, software = false) {
   const uniforms = { heat: { value: 0 }, thrust: { value: 0 }, flight: { value: 0 }, extent: { value: 1 } }
   const mat = new T.ShaderMaterial({
     uniforms,
@@ -9,7 +9,7 @@ export function afterburner(scene: T.Scene, compact: boolean) {
     blending: T.AdditiveBlending,
     depthWrite: false,
     toneMapped: false,
-    defines: { STEPS: compact ? 14 : 24 },
+    defines: { STEPS: software ? 8 : compact ? 14 : 24 },
     vertexShader: `varying vec3 entry;
     void main(){
       vec4 world=modelMatrix*vec4(position,1.);

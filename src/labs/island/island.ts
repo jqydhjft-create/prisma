@@ -46,9 +46,10 @@ export function explore(
   const edge = new T.DirectionalLight(0xfaf7d1, 0.78)
   edge.position.set(3, 10, -10)
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = T.PCFSoftShadowMap
+  renderer.shadowMap.type = stage.software ? T.BasicShadowMap : T.PCFSoftShadowMap
   sun.castShadow = true
-  sun.shadow.mapSize.set(2048, 2048)
+  const shadowSize = stage.software ? 768 : 2048
+  sun.shadow.mapSize.set(shadowSize, shadowSize)
   Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 16, bottom: -16, near: 0.5, far: 61 })
   sun.shadow.bias = -0.00034
   sun.shadow.normalBias = 0.029

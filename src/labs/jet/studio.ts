@@ -1,7 +1,59 @@
 import * as T from 'three'
 
+// Supply the same line settings used by the renderer's mesh wireframe path.
+export class CapturedFinish extends T.MeshMatcapMaterial {
+  wireframe = false
+  wireframeLinewidth = 1
+}
+
+// On a CPU renderer, shade a reference sphere once per finish instead of
+// evaluating all studio lights at every pixel of the moving assembly.
+export function captureFinishes(renderer: T.WebGLRenderer, scene: T.Scene, model: T.Group) {
+  const original = new Map<T.Mesh, T.MeshStandardMaterial>()
+  const finishes = new Map<T.MeshStandardMaterial, CapturedFinish>()
+  const targets: T.WebGLRenderTarget[] = []
+  const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 15)
+  camera.position.set(-2.5, 1, 5)
+  camera.lookAt(0, 0, 0)
+  const geometry = new T.SphereGeometry(1, 64, 48)
+  const previous = renderer.getRenderTarget()
+  model.traverse((mesh) => {
+    if (!(mesh instanceof T.Mesh)) return
+    const mat = mesh.material
+    // The ignition liner changes colour with throttle and must stay live.
+    if (!(mat instanceof T.MeshStandardMaterial) || mat.emissive.getHex() !== 0) return
+    original.set(mesh, mat)
+    let finish = finishes.get(mat)
+    if (!finish) {
+      const target = new T.WebGLRenderTarget(128, 128, { type: T.HalfFloatType })
+      targets.push(target)
+      renderer.setRenderTarget(target)
+      const sphere = new T.Mesh(geometry, mat)
+      scene.add(sphere)
+      renderer.render(scene, camera)
+      scene.remove(sphere)
+      finish = new CapturedFinish({ matcap: target.texture, side: mat.side })
+      finish.name = mat.name
+      finishes.set(mat, finish)
+    }
+    mesh.material = finish
+  })
+  renderer.setRenderTarget(previous)
+  geometry.dispose()
+  return {
+    wireframe(active: boolean) {
+      for (const material of finishes.values()) material.wireframe = active
+    },
+    dispose() {
+      original.forEach((mat, mesh) => (mesh.material = mat))
+      finishes.forEach((mat) => mat.dispose())
+      targets.forEach((target) => target.dispose())
+    },
+  }
+}
+
 // Off-camera HDR cards create continuous bands of light along machined edges.
-export function studio(renderer: T.WebGLRenderer, scene: T.Scene) {
+export function studio(renderer: T.WebGLRenderer, scene: T.Scene, software = false) {
   const cyc = new T.Mesh(
     new T.PlaneGeometry(2, 2),
     new T.ShaderMaterial({
@@ -70,9 +122,9 @@ export function studio(renderer: T.WebGLRenderer, scene: T.Scene) {
   spot(1, 3, -5, 0x93d6ff, 2.485)
   spot(-6, -0.2, 1.8, 0x9ecbff, 1.173)
   spot(3, -4, 2, 0x508ddd, 0.66)
-  renderer.shadowMap.enabled = true
+  renderer.shadowMap.enabled = !software
   renderer.shadowMap.type = T.PCFSoftShadowMap
-  key.castShadow = true
+  key.castShadow = !software
   key.shadow.mapSize.set(2048, 2048)
   Object.assign(key.shadow.camera, { left: -7, right: 7, top: 5, bottom: -5, near: 0.3, far: 18 })
   key.shadow.camera.updateProjectionMatrix()

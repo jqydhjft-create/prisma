@@ -115,9 +115,17 @@ export function orbit(
   )
 }
 
-export function setup(canvas: HTMLCanvasElement, fail: () => void) {
+export function setup(canvas: HTMLCanvasElement, fail: () => void, fullQuality = false) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: true })
   if (!gl) throw new Error('WebGL 2 unavailable')
+  // Keep CPU rasterizers interactive. No renderer names leave this function.
+  const info = gl.getExtension('WEBGL_debug_renderer_info')
+  const software =
+    !fullQuality &&
+    /swiftshader|llvmpipe|softpipe|lavapipe|basic render driver|software rasterizer/i.test(
+      gl.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER),
+    )
+  const budget = software ? 300000 : 2250000
   const renderer = new T.WebGLRenderer({ canvas, context: gl, alpha: true, antialias: true })
   const camera = new T.PerspectiveCamera(33, 1, 0.085, 245)
   const scene = new T.Scene()
@@ -136,7 +144,7 @@ export function setup(canvas: HTMLCanvasElement, fail: () => void) {
   function tick(now: number) {
     frame = 0
     if (!visible() || !draw) return
-    const dt = previous ? Math.min((now - previous) / 1000, 0.065) : 0
+    const dt = previous ? Math.min((now - previous) / 1000, software ? 0.12 : 0.065) : 0
     previous = now
     drawing = true
     const playing = draw(dt)
@@ -153,7 +161,7 @@ export function setup(canvas: HTMLCanvasElement, fail: () => void) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight
     if (!w || !h || lost) return
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(2250000 / (w * h))))
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(budget / (w * h))))
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
@@ -176,6 +184,7 @@ export function setup(canvas: HTMLCanvasElement, fail: () => void) {
     scene,
     renderer,
     camera,
+    software,
     signal,
     motion,
     invalidate: restart,
