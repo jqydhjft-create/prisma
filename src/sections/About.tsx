@@ -1,4 +1,5 @@
 import { Download } from 'lucide-react'
+import { media } from '@/data/media'
 
 export function About() {
   return (
@@ -17,7 +18,7 @@ export function About() {
           这里的五个原型使用 AI 辅助开发。可以拆开发动机看结构，也可以沿着岛上的路线点亮灯塔。月面探索支持
           WebXR，头显操作有待实机验证。
         </p>
-        <a className="pill outline" href="./Lvsi-XR.pdf" download>
+        <a className="pill outline" href={media('Lvsi-XR.pdf')} download="Lvsi-XR.pdf">
           <Download size={16} />
           下载简历
         </a>

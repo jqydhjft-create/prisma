@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
+import { coverImage, media } from '@/data/media'
 
 type FilmId = 'jet' | 'island'
 export function Film({ id, hidden, play = false }: { id: FilmId; hidden?: boolean; play?: boolean }) {
   const player = useRef<HTMLVideoElement>(null)
   const [failed, fail] = useState(false)
   const label = (id === 'jet' ? 'VX-07 喷气式发动机' : '潮汐岛灯塔引航') + '静音演示'
-  const href = './works/' + id + '.mp4'
+  const href = media('works/' + id + '.mp4')
   useEffect(() => {
     if (hidden) player.current?.pause()
   }, [hidden])
   if (failed)
     return (
-      <a className="film-download" href={href} download>
+      <a className="film-download" href={href} download={id + '.mp4'}>
         下载演示短片
       </a>
     )
@@ -25,7 +26,7 @@ export function Film({ id, hidden, play = false }: { id: FilmId; hidden?: boolea
       playsInline
       preload={play ? 'auto' : 'none'}
       src={href}
-      poster={'./works/' + id + '.webp'}
+      poster={coverImage(id)}
       aria-label={label}
       onError={() => fail(true)}
     />

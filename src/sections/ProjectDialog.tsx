@@ -1,7 +1,8 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { BookOpen, Check, Gamepad2, Link2, Expand, Minimize, PlayCircle, X } from 'lucide-react'
+import { BookOpen, Check, Gamepad2, Github, Link2, Expand, Minimize, PlayCircle, X } from 'lucide-react'
 import { Film } from '@/labs/Film'
-import type { Lab } from '@/data/projects'
+import { labSource, shareTarget, type Lab } from '@/data/projects'
+import { coverImage } from '@/data/media'
 
 const scenes = {
   jet: lazy(() => import('@/labs/jet')),
@@ -30,8 +31,7 @@ class Boundary extends Component<{ children: ReactNode }> {
 function Gallery({ lab }: { lab: Lab }) {
   const [page, setPage] = useState(0)
   const [film, showFilm] = useState(false)
-  if (!('gallery' in lab))
-    return <img src={'./works/' + lab.id + '.webp'} alt={lab.title + '实际运行截图'} />
+  if (!('gallery' in lab)) return <img src={coverImage(lab.id)} alt={lab.title + '实际运行截图'} />
   const [cover, caption] = lab.gallery[page]
   return (
     <figure className="lab-gallery">
@@ -39,12 +39,12 @@ function Gallery({ lab }: { lab: Lab }) {
         <Film id={lab.id} play />
       ) : (
         <a
-          href={'./works/' + cover + '.webp'}
+          href={coverImage(cover)}
           target="_blank"
           rel="noopener noreferrer"
           aria-label={'打开大图，' + caption}
         >
-          <img src={'./works/' + cover + '.webp'} alt={caption} />
+          <img src={coverImage(cover)} alt={caption} />
           <Expand size={18} />
         </a>
       )}
@@ -61,7 +61,7 @@ function Gallery({ lab }: { lab: Lab }) {
               setPage(i)
             }}
           >
-            <img src={'./works/' + id + '.webp'} alt="" />
+            <img src={coverImage(id)} alt="" />
           </button>
         ))}
       </div>
@@ -80,6 +80,8 @@ export function ProjectDialog({ lab, onClose }: { lab: Lab; onClose: () => void 
   const [copied, copy] = useState(false)
   const [manual, setManual] = useState(false)
   const Scene = scenes[lab.id]
+  const target = shareTarget(lab, location)
+  const linkLabel = target === location.href ? '复制项目链接' : '复制 GitHub 项目链接'
   useEffect(() => {
     const dlg = dialog.current!
     const old = document.body.style.overflow
@@ -98,7 +100,7 @@ export function ProjectDialog({ lab, onClose }: { lab: Lab; onClose: () => void 
   }, [copied])
   async function share() {
     try {
-      await navigator.clipboard.writeText(location.href)
+      await navigator.clipboard.writeText(target)
       setManual(false)
       copy(true)
     } catch {
@@ -129,9 +131,9 @@ export function ProjectDialog({ lab, onClose }: { lab: Lab; onClose: () => void 
             {info ? '返回体验' : '实现说明'}
           </button>
           <button
-            title={copied ? '已复制' : '复制链接'}
+            title={copied ? '已复制' : linkLabel}
             onClick={share}
-            aria-label={copied ? '链接已复制' : '复制项目链接'}
+            aria-label={copied ? '链接已复制' : linkLabel}
           >
             {copied ? <Check size={18} /> : <Link2 size={18} />}
           </button>
@@ -151,7 +153,7 @@ export function ProjectDialog({ lab, onClose }: { lab: Lab; onClose: () => void 
             className="lab-link"
             aria-label="项目链接，可手动复制"
             readOnly
-            value={location.href}
+            value={target}
             onFocus={(e) => e.target.select()}
           />
         )}
@@ -176,12 +178,23 @@ export function ProjectDialog({ lab, onClose }: { lab: Lab; onClose: () => void 
                 <p>{lab.controls}</p>
                 <h3>试一试</h3>
                 <p>{lab.check}</p>
-                {'note' in lab && (
-                  <a className="pill outline lab-note" href={'#notes/' + lab.note}>
-                    <BookOpen size={16} />
-                    阅读制作笔记
+                <div className="lab-links">
+                  {'note' in lab && (
+                    <a className="pill outline lab-note" href={'#notes/' + lab.note}>
+                      <BookOpen size={16} />
+                      阅读制作笔记
+                    </a>
+                  )}
+                  <a
+                    className="pill outline lab-source"
+                    href={labSource(lab.id)}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <Github size={16} />
+                    查看源码
                   </a>
-                )}
+                </div>
               </div>
             </article>
           )}

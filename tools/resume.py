@@ -4,6 +4,7 @@ Run python tools/resume.py on Windows with Microsoft YaHei installed.
 """
 
 from io import BytesIO
+import json
 from pathlib import Path
 from os import environ
 
@@ -17,8 +18,9 @@ from reportlab.pdfgen.canvas import Canvas
 
 PUBLIC = Path(__file__).resolve().parents[1] / "public"
 FONTS = Path(environ.get("WINDIR", "C:/Windows")) / "Fonts"
-GITHUB = "https://github.com/jqydhjft-create"
-EMAIL = "3302688297@qq.com"
+LINKS = json.loads((PUBLIC.parent / "src/data/public-links.json").read_text(encoding="utf-8"))
+GITHUB, EMAIL = LINKS["profile"], LINKS["email"]
+SNAPSHOT = f'{GITHUB}/prisma/tree/{LINKS["revision"]}'
 W, H = A4
 LEFT, RIGHT = 37, W - 37
 INK, BODY, BLUE, GRAY, RULE = "#0C1729", "#273A51", "#125BD8", "#465C77", "#CBD6E6"
@@ -67,8 +69,9 @@ def build():
             buffer.seek(0)
             c.drawImage(ImageReader(buffer), LEFT, H-y-height, width, height)
         x = LEFT+170
-        source_link = f"{GITHUB}/prisma/tree/feat/xr-portfolio/src/labs/{slug}"
-        c.linkURL(source_link, (LEFT, H-y-height, LEFT+width, H-y), relative=0, thickness=0)
+        source_link = f"{SNAPSHOT}/src/labs/{slug}"
+        overview = source_link.replace("/tree/", "/blob/") + "/README.md" if slug in ("jet", "island") else source_link
+        c.linkURL(overview, (LEFT, H-y-height, LEFT+width, H-y), relative=0, thickness=0)
         text(x, y+12, title, 12.8, INK, bold=True, link=source_link)
         text(RIGHT, y+12, tools, 9.3, BLUE, right=True, bold=True)
         for i, detail in enumerate(details):
@@ -78,7 +81,7 @@ def build():
         text(LEFT, y, title, 11.8, INK, bold=True)
         text(LEFT+111, y, stack, 9.5, GRAY)
         text(RIGHT, y, f"github.com/jqydhjft-create/{repo}", 9.3, BLUE,
-             right=True, link=f"{GITHUB}/{repo}" + ("/tree/feat/xr-portfolio" if repo=="prisma" else ""))
+             right=True, link=SNAPSHOT if repo == "prisma" else f"{GITHUB}/{repo}")
         text(LEFT, y+18, detail)
 
     line(32, BLUE, 3)
@@ -89,7 +92,7 @@ def build():
     text(RIGHT, 82, GITHUB.removeprefix("https://"), 10.5, BLUE, right=True, link=GITHUB)
     text(LEFT, 114, "关注实时三维与空间交互，尝试把机械结构、场景动线和操作反馈做成能在浏览器中体验的作品。")
 
-    section(157, "三维交互与美术", "AI 辅助开发原型   /   点击项目图查看源码")
+    section(157, "三维交互与美术", "AI 辅助开发原型   /   点击图片看项目，点击标题看源码")
     lab(176, "jet", "VX-07 喷气式发动机", "Three.js  /  GLSL  /  Blender", [
         "用旋转截面和参数曲面构建进气罩、扭转扇叶与分层机匣。",
         "可分解六组部件，剖视机匣并切换气流示意与线框。",
@@ -109,9 +112,9 @@ def build():
     ])
     text(LEFT, 514, "其他交互作品", 10.1, INK, bold=True)
     text(LEFT+91, 514, "镜头装配训练  /  射线拾取与吸附", 9.9, BLUE,
-         link=f"{GITHUB}/prisma/tree/feat/xr-portfolio/src/labs/assembly")
+         link=f"{SNAPSHOT}/src/labs/assembly")
     text(LEFT+300, 514, "星云粒子场  /  GPU 粒子与指针交互", 9.9, BLUE,
-         link=f"{GITHUB}/prisma/tree/feat/xr-portfolio/src/labs/particles")
+         link=f"{SNAPSHOT}/src/labs/particles")
 
     section(557, "Web 开发项目")
     project(582, "Lvsi Portfolio", "React  /  Three.js  /  Vite",

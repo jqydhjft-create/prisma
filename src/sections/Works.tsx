@@ -1,16 +1,7 @@
 import { useState } from 'react'
-import {
-  ArrowUpRight,
-  ChevronDown,
-  Github,
-  BookOpen,
-  Box,
-  Glasses,
-  Orbit,
-  Fan,
-  Sailboat,
-} from 'lucide-react'
+import { ArrowUpRight, ChevronDown, Github, BookOpen, Box, Glasses, Orbit, Fan, Sailboat } from 'lucide-react'
 import { archive, labs } from '@/data/projects'
+import { coverImage, media } from '@/data/media'
 
 const filters = ['全部', '三维美术', '空间交互', '实时渲染', '应用开发']
 const icons = { jet: Fan, island: Sailboat, lunar: Glasses, assembly: Box, particles: Orbit }
@@ -48,7 +39,7 @@ export function Works() {
             return (
               <a key={lab.id} className="project" data-category={lab.category} href={'#works/' + lab.id}>
                 <div className="shot">
-                  <img alt="" src={'./works/' + lab.id + '.webp'} />
+                  <img alt="" src={coverImage(lab.id)} />
                   <span>
                     <Icon size={16} />
                     {lab.label}
@@ -68,7 +59,7 @@ export function Works() {
                     </ul>
                   )}
                   <span className="enter">
-                    在线体验 <ArrowUpRight size={15} />
+                    进入体验 <ArrowUpRight size={15} />
                   </span>
                 </div>
               </a>
@@ -86,7 +77,7 @@ export function Works() {
                 target={external ? '_blank' : undefined}
                 rel="noopener noreferrer"
               >
-                <img loading="lazy" src={'./works/project-' + item.image + '.png'} alt="" />
+                <img loading="lazy" src={media('works/project-' + item.image + '.png')} alt="" />
                 <div>
                   <h3>
                     {item.title}

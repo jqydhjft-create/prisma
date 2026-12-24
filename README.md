@@ -18,6 +18,12 @@ npm run dev -- --port 3001
 
 访问 [本地首页](http://localhost:3001/)。部署时请通过静态 HTTP 服务访问构建产物，浏览器直接打开文件无法正常加载 ES 模块。
 
+### 离线面试展示
+
+运行 `npm run offline` 生成独立文件 `offline/Lvsi-XR.html`，可单独拷到其他电脑，用 Edge 或 Chrome 双击打开。五个交互场景、技术笔记、图片、演示短片和简历都在文件内。访问 GitHub 等外部链接仍需联网，沉浸式 VR 请使用支持的设备及 HTTPS 部署。此文件与日常部署的 `dist` 分开生成。
+
+### 操作与本地服务入口
+
 | 入口 | 操作 | 实现 |
 | --- | --- | --- |
 | [首页](http://localhost:3001/) | 拖动或用方向键旋转头显，Home 复位，切换线框和实体 | `src/headset` 参数化曲面、弧面反射、按可见性渲染 |
@@ -43,8 +49,8 @@ npm run dev -- --port 3001
 
 ## 内容维护
 
-- 当前站点和简历的作品源码链接使用 `feat/xr-portfolio` 分支。合入主分支后，删除功能分支前请先更新 `src/data/projects.ts` 和 `tools/resume.py` 中的链接并重新生成简历。
-- 项目、联系方式、外部仓库地址在 `src/data/projects.ts`。图生视频项目链接到本地设计复盘。原站公开的 GitHub 用户名和邮箱已保留。
+- 网站和简历从 `src/data/public-links.json` 共用 GitHub 主页、邮箱和一个已经推送的提交号。源码链接固定在该版本，避免合并后删除分支导致链接失效。更新时先推送作品，再将 `revision` 改为新提交的完整 SHA，重新生成简历并构建。作品弹窗在本机复制 GitHub 链接，部署后复制在线体验链接。
+- 项目介绍及其他仓库地址在 `src/data/projects.ts`。图生视频项目链接到本地设计复盘。原站公开的 GitHub 用户名和邮箱已保留。
 - 作品封面来自实际场景截图，保存在 `public/works`。更换模型后可更新对应 WebP 和 `public/headset.webp`。
 - `tools/terrain/render.html` 用于离线生成透明山脉底图。站点只读取生成好的 `public/ridge.webp`。
 - 简历位于 `public/Lvsi-XR.pdf`。更新 `tools/resume.py` 中的内容后，可在安装了微软雅黑的 Windows 环境中用 Python 3、Pillow 和 ReportLab 重新生成。投递前请补充真实姓名、院校、预计毕业时间与个人贡献，并核对联系方式。
@@ -56,6 +62,8 @@ npm run lint
 npm run build
 npx playwright install chromium
 npm test
+npm run offline
+node tools/test-site.mjs --offline
 ```
 
 测试同时检查模型分组与几何数据、双向通行、吊桥开合、两种任务顺序和油壶状态。Windows 已安装 Edge 时也可以用 Edge 运行测试。测试脚本在本机以 `/prisma/` 为前缀启动临时预览，检查简历下载、作品筛选、交互流程、笔记与演示跳转、移动端控件以及关闭 WebGL 后的回退。外部仓库的公开性需另行核对。

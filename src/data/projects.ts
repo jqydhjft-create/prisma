@@ -1,6 +1,15 @@
-export const profile = 'https://github.com/jqydhjft-create'
-export const email = '3302688297@qq.com'
-export const source = profile + '/prisma/tree/feat/xr-portfolio'
+import links from './public-links.json'
+
+export const { profile, email } = links
+export const source = profile + '/prisma/tree/' + links.revision
+export const labSource = (id: Lab['id']) => source + '/src/labs/' + id
+
+export function shareTarget(lab: Lab, url: Location) {
+  if (url.protocol !== 'file:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) return url.href
+  return 'gallery' in lab
+    ? profile + '/prisma/blob/' + links.revision + '/src/labs/' + lab.id + '/README.md'
+    : labSource(lab.id)
+}
 
 export const labs = [
   {
@@ -8,7 +17,8 @@ export const labs = [
     title: 'VX-07 喷气式发动机',
     label: 'Hard Surface',
     category: '三维美术',
-    description: '调节推力，看转子提速、喷口张开和尾焰变色。拆开整机，近看扇叶、管线和涡轮。',
+    description:
+      '调节推力，看转子提速、喷口张开和尾焰变色。切到剖视追踪气流，或拆开六组部件检查叶片与管线。',
     tags: ['硬表面建模', '机械动画', 'GLSL', 'Blender'],
     controls:
       '拖动旋转，双指或滚轮缩放。选择镜位或自动演示。画布获得焦点后，用 E 拆装，W 切换线框，空格暂停，Home 复位。',

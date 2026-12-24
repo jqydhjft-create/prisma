@@ -440,6 +440,9 @@ button {
 .project[data-category='三维美术'] .shot {
   aspect-ratio: 16/9;
 }
+.project[data-category='三维美术'] .description p {
+  flex-grow: 1;
+}
 .project {
   border: 1px solid var(--line);
   border-radius: 18px;
@@ -851,8 +854,17 @@ footer {
 .lab-gallery button img {
   border-radius: 0;
 }
-.lab-note {
+.lab-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
   margin-top: 13px;
+}
+.lab-links .pill {
+  padding: 0 15px;
+  gap: 7px;
+  font-size: 14px;
+  height: 42px;
 }
 .lab-copy {
   flex: 1;

@@ -1,6 +1,7 @@
 import { useLayoutEffect } from 'react'
 import { ArrowLeft, Clock, Play } from 'lucide-react'
 import { labs } from '@/data/projects'
+import { coverImage } from '@/data/media'
 import type { ContentBlock, Post } from '@/data/posts'
 
 // 行内格式解析：**bold** 和 `code`
@@ -33,9 +34,9 @@ function Block({ block }: { block: ContentBlock }) {
     case 'image':
       return (
         <figure className="my-3">
-          <a href={'./works/' + block.id + '.webp'} target="_blank" rel="noreferrer">
+          <a href={coverImage(block.id)} target="_blank" rel="noreferrer">
             <img
-              src={'./works/' + block.id + '.webp'}
+              src={coverImage(block.id)}
               alt={block.caption}
               width={1600}
               height={900}

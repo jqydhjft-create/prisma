@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUpRight, Box, Download, Menu, Rotate3D, RotateCcw, X } from 'lucide-react'
 import type { createScene } from '@/headset/scene'
+import { media } from '@/data/media'
 
 const nav = [
   ['首页', '#home'],
@@ -19,7 +20,7 @@ function Navigation() {
       }}
     >
       <a href="#home" className="brand" onClick={() => setOpen(false)}>
-        <img alt="" src="./mark.svg" />
+        <img alt="" src={media('mark.svg')} />
         Lvsi
       </a>
       <nav id="nav" aria-label="主导航" className={open ? 'opened' : ''}>
@@ -86,7 +87,7 @@ function Viewer({ paused }: { paused: boolean }) {
           tabIndex={mode === 'active' ? 0 : -1}
           aria-label="VR 头显模型。拖动或按方向键旋转，按 Home 复位。"
         />
-        {mode !== 'active' && <img src="./headset.webp" alt="银色 VR 头显的渲染图" />}
+        {mode !== 'active' && <img src={media('headset.webp')} alt="银色 VR 头显的渲染图" />}
       </div>
       {mode === 'active' && (
         <div className="viewer-tools">
@@ -156,7 +157,7 @@ export function Hero({ paused }: { paused: boolean }) {
   return (
     <section id="home" className="hero">
       <Stars />
-      <img className="ridge" src="./ridge.webp" alt="" />
+      <img className="ridge" src={media('ridge.webp')} alt="" />
       <Navigation />
       <div className="wrap lead">
         <div className="intro">
@@ -176,7 +177,7 @@ export function Hero({ paused }: { paused: boolean }) {
             <a className="pill primary" href="#works">
               查看作品 <ArrowDown size={18} />
             </a>
-            <a className="pill outline" href="./Lvsi-XR.pdf" download>
+            <a className="pill outline" href={media('Lvsi-XR.pdf')} download="Lvsi-XR.pdf">
               <Download size={17} />
               下载简历
             </a>

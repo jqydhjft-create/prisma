@@ -1,13 +1,25 @@
 // Run against the built files under the repository's actual Pages prefix.
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 
 const base = '/prisma/'
 const host = '127.0.0.1'
-const server = await preview({ base, preview: { host, port: 4179, open: false } })
-const url = 'http://' + host + ':' + server.httpServer.address().port + base
+const portable = process.argv.includes('--offline')
+const server = portable
+  ? null
+  : await preview({
+      base,
+      build: { outDir: process.env.PREVIEW_DIR || 'dist' },
+      preview: { host, port: 4179, open: false },
+    })
+const url = portable
+  ? pathToFileURL(process.env.PORTABLE_FILE || 'offline/Lvsi-XR.html').href
+  : 'http://' + host + ':' + server.httpServer.address().port + base
+const { profile, revision, email } = JSON.parse(readFileSync('src/data/public-links.json', 'utf8'))
+assert.match(revision, /^[0-9a-f]{40}$/)
 const errors = []
 const browser = await chromium.launch({
   channel:
@@ -17,6 +29,16 @@ const browser = await chromium.launch({
 })
 try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 820 }, reducedMotion: 'reduce' })
+  if (portable) await page.context().setOffline(true)
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (value) => {
+          window.testShare = value
+        },
+      },
+    })
+  })
   // CPU-only runners can take longer to compile a new WebGL shader variant.
   page.setDefaultTimeout(process.env.CI ? 45000 : 15000)
   page.on('pageerror', (e) => errors.push(e.message))
@@ -52,7 +74,8 @@ try {
       .toString(),
     '%PDF',
   )
-  assert.equal(await select('a[href^="mailto:"]').first().getAttribute('href'), 'mailto:3302688297@qq.com')
+  assert.equal(await select('a[href^="mailto:"]').first().getAttribute('href'), 'mailto:' + email)
+  assert.equal(download.suggestedFilename(), 'Lvsi-XR.pdf')
   await text('查看作品').click()
   assert.equal(await select('.project').count(), 5)
   assert.equal(
@@ -103,7 +126,16 @@ try {
   assert.equal(await throttle.inputValue(), '100', 'Stop restores the original throttle')
 
   async function gallery(id, slug) {
+    await btn('复制 GitHub 项目链接').click()
+    assert.equal(
+      await page.evaluate(() => window.testShare),
+      profile + '/prisma/blob/' + revision + '/src/labs/' + id + '/README.md',
+    )
     await btn('实现说明').click()
+    assert.equal(
+      await select('.lab-source').getAttribute('href'),
+      profile + '/prisma/tree/' + revision + '/src/labs/' + id,
+    )
     assert.equal(await select('.lab-gallery div button').count(), 5)
     for (const thumb of await select('.lab-gallery div button').all()) {
       await thumb.click()
@@ -116,7 +148,9 @@ try {
     )
     await play.click()
     if (playable) {
-      assert.equal(await select('video').getAttribute('src'), './works/' + id + '.mp4')
+      const video = await select('video').getAttribute('src')
+      if (portable) assert.match(video, /^blob:/)
+      else assert.equal(video, './works/' + id + '.mp4')
       await page.waitForFunction(() => document.querySelector('video')?.currentTime > 0)
       const seconds = await select('video').evaluate((v) => v.duration)
       assert(Math.abs(seconds - (id === 'jet' ? 23 : 24)) < 0.15)
@@ -244,6 +278,7 @@ try {
     isMobile: true,
     hasTouch: true,
   })
+  if (portable) await mobile.context().setOffline(true)
   mobile.on('pageerror', (e) => errors.push(e.message))
   await mobile.goto(url)
   await mobile.getByRole('button', { name: '展开导航' }).tap()
@@ -293,10 +328,9 @@ try {
   for (const name of ['jet', 'island']) {
     await mobile.goto(url + '#works/' + name)
     await mobile.locator('.lab-fallback video').waitFor()
-    assert.equal(
-      await mobile.locator('.lab-fallback video').getAttribute('poster'),
-      './works/' + name + '.webp',
-    )
+    const poster = await mobile.locator('.lab-fallback video').getAttribute('poster')
+    if (portable) assert.match(poster, /^blob:/)
+    else assert.equal(poster, './works/' + name + '.webp')
     await mobile.getByRole('button', { name: '实现说明' }).tap()
     await mobile.locator('.lab-gallery a img').waitFor()
     await mobile.getByRole('button', { name: '关闭作品' }).tap()
@@ -309,5 +343,5 @@ try {
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()
-  await server.close()
+  await server?.close()
 }

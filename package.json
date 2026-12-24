@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "offline": "node tools/offline.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "node tools/test-art.mjs && node tools/test-site.mjs"
