@@ -1,60 +1,26 @@
 @echo off
-chcp 936 >nul
+setlocal
+chcp 65001 >nul
 cd /d "%~dp0"
-
-REM Ğ´ÈÕÖ¾·½±ãÅÅ²é
-set "LOG=%~dp0launcher.log"
-echo [%date% %time%] launcher started > "%LOG%"
-
-title Lvsi¸öÈËÍøÕ¾ - ¿ª·¢·şÎñÆ÷
-
-echo ==========================================
-echo   Lvsi - ¸öÈËÍøÕ¾Æô¶¯Æ÷
-echo ==========================================
-echo.
-
-REM ÓÅÏÈÊ¹ÓÃÏµÍ³ PATH ÖĞµÄ node£¬·ñÔò»ØÍËµ½ WorkBuddy ¹ÜÀíµÄ node
-where node >nul 2>nul
-if %errorlevel%==0 (
-    set "NPM=npm"
-    echo [%date% %time%] using system node >> "%LOG%"
-) else (
-    set "NPM=C:\Users\Administrator\.workbuddy\binaries\node\versions\22.22.2\npm.cmd"
-    echo [%date% %time%] using workbuddy node >> "%LOG%"
-)
-
-REM ¼ì²éÒÀÀµÊÇ·ñÒÑ°²×°
-if not exist "node_modules\" (
-    echo [1/3] Ê×´ÎÔËĞĞ£¬ÕıÔÚ°²×°ÒÀÀµ...
-    echo [%date% %time%] installing deps >> "%LOG%"
-    call %NPM% install
-    if errorlevel 1 (
-        echo.
-        echo ÒÀÀµ°²×°Ê§°Ü£¬Çë¼ì²éÍøÂçºóÖØÊÔ¡£
-        echo [%date% %time%] npm install FAILED >> "%LOG%"
-        pause
-        exit /b 1
-    )
-) else (
-    echo [1/3] ÒÀÀµÒÑ¾ÍĞ÷
-    echo [%date% %time%] node_modules exists >> "%LOG%"
-)
-
-echo [2/3] ÕıÔÚÆô¶¯¿ª·¢·şÎñÆ÷...
-echo.
-echo     ÍøÕ¾µØÖ·: http://localhost:3001
-echo     °´ Ctrl+C ¿ÉËæÊ±Í£Ö¹·şÎñ
-echo.
-
-REM 3 Ãëºó×Ô¶¯´ò¿ªä¯ÀÀÆ÷£¨²»×èÈû·şÎñÆ÷Æô¶¯£©
-start "" /min cmd /c "timeout /t 3 /nobreak >nul & start http://localhost:3001"
-
-echo [3/3] ·şÎñÔËĞĞÖĞ£¬ÇëÎğ¹Ø±Õ±¾´°¿Ú
-echo ==========================================
-echo.
-echo [%date% %time%] starting vite >> "%LOG%"
-
-call %NPM% run dev -- --port 3001
-
-echo [%date% %time%] vite exited with %errorlevel% >> "%LOG%"
+title Lvsi - XR Portfolio
+where node.exe >nul 2>&1
+if errorlevel 1 if exist "%USERPROFILE%\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\bin\node.exe" set "PATH=%USERPROFILE%\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\bin;%PATH%"
+where node.exe >nul 2>&1
+if errorlevel 1 goto install
+if not exist "node_modules\three\package.json" goto deps
+if not exist "node_modules\@fontsource-variable\manrope\package.json" goto deps
+if exist "node_modules\vite\bin\vite.js" goto run
+:deps
+where npm.cmd >nul 2>&1
+if errorlevel 1 goto install
+call npm.cmd ci
+if errorlevel 1 goto fail
+:run
+node "node_modules\vite\bin\vite.js" --port 3001 --open
+if errorlevel 1 goto fail
+exit /b 0
+:install
+echo è¯·å®‰è£…é™„å¸¦ npm çš„ Node.js 22.12 æˆ–æ›´é«˜ç‰ˆæœ¬åé‡è¯•ã€‚
+:fail
 pause
+exit /b 1

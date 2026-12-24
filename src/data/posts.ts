@@ -16,10 +16,52 @@ export interface Post {
   excerpt: string;
   readTime: string;
   category: string;
+  lab?: 'assembly' | 'particles';
   content: ContentBlock[];
 }
 
 export const POSTS: Post[] = [
+  {
+    slug: 'assembly-projection',
+    title: '镜头装配中，怎样把屏幕拖动变成沿光轴的位移？',
+    date: '2026.12.24',
+    category: '空间交互',
+    readTime: '2 分钟',
+    lab: 'assembly',
+    excerpt: '一次拖拽只控制一个自由度。用正交投影和容差判断减少误操作。',
+    content: [
+      {type:'p',text:'打开镜头装配训练，旋转镜头，再横向拖动调节环。只要光轴是斜的，零件就不会沿着鼠标水平移动。因为调节环只能沿光轴靠近卡口，这个约束在拖动开始时就已经生效。'},
+      {type:'h2',text:'先选中正确的零件'},
+      {type:'p',text:'镜筒是空心的。直接对细小的金属边缘做射线检测，手指点到中心空洞就会选空。装配台为每个部件准备一个不可见的圆柱体，把它们放在专门的拾取层。射线只检测这些圆柱，摄影机只绘制真正的镜头。'},
+      {type:'h2',text:'将位移投影到光轴'},
+      {type:'p',text:'装配台使用正交相机。在同一视角下，每个场景单位对应的像素数固定。将光轴的屏幕分量记为 `axis.x` 和 `axis.y`，鼠标移动量为 `dx`、`dy`。屏幕向下为正，场景向上为正，所以纵向位移需要反号。'},
+      {type:'code',lang:'TypeScript',code:'const projected = dx * axis.x - dy * axis.y\nconst scale = unit * (axis.x ** 2 + axis.y ** 2)\nconst distance = projected / scale\nconst offset = THREE.MathUtils.clamp(gap + distance, 0, gap)'},
+      {type:'p',text:'如果镜头几乎正对相机，光轴在屏幕上的投影会缩成一点，分母也会趋近于零。因此交互视角对偏航角做了限制。另一个可选方案是切换到侧视图，或用独立滑块完成最后的移动。'},
+      {type:'h2',text:'松手之前给出反馈'},
+      {type:'p',text:'初始装配间距为 1.68 个场景单位，剩余距离小于或等于 0.19 时，虚线变绿并提示可以松手。超出范围就退回原位。这里的数值用于屏幕交互，和真实镜头的加工公差无关。'},
+      {type:'quote',text:'试着拖一小段就松手，再把它拖进绿色吸附区。最后撤销刚才的步骤，检查调节环和下一件零件是否都回到了对应位置。'},
+    ],
+  },
+  {
+    slug: 'gpu-nebula',
+    title: '让 30 万个粒子跟随指针，GPU 每帧做了什么？',
+    date: '2026.12.24',
+    category: '实时渲染',
+    readTime: '2 分钟',
+    lab: 'particles',
+    excerpt: '用静态种子、时间和指针位置绘制可扰动的星云。',
+    content: [
+      {type:'p',text:'星云粒子场打开时有 30 万个光点。拖动指针，附近的光点会向中心靠拢。松手之后，它们会逐渐回到旋转的星云中。'},
+      {type:'h2',text:'哪些数据需要更新？'},
+      {type:'p',text:'初始化时，为每个点分配三个随机数作为固定种子。每帧只需要更新统一变量，例如时间、指针坐标和作用强度。顶点着色器通过种子和时间重建每个点的位置，JavaScript 无需反复把整批坐标传给显卡。'},
+      {type:'p',text:'几何缓冲区为最多 60 万个点预留空间。每个种子含三个 32 位浮点数，合计 720 万字节。拖动数量滑块时，改变的是 `setDrawRange` 指定的绘制范围。这个数字仅包括种子数据，帧缓冲等还需额外内存。'},
+      {type:'h2',text:'指针附近的局部形变'},
+      {type:'code',lang:'GLSL',code:'vec2 delta = force.xy - q;\nfloat weight = force.z * exp(-5. * dot(delta, delta));\nq += weight * rotate(-.45) * delta;'},
+      {type:'p',text:'这里的 q 已投影到屏幕空间。点离指针越远，影响衰减越快。改变强度的正负，就能在吸引和扰动之间切换。形变由当前帧计算，适合这种松手后逐渐复原的效果。如果需要惯性或粒子碰撞，就需要跨帧保存状态。'},
+      {type:'h2',text:'怎样读帧率？'},
+      {type:'p',text:'固定窗口大小，先选 5 万个点，再切到 60 万，等几秒观察左上角的 FPS。点云只用一次绘制调用，光点覆盖范围和重叠面积仍影响片元计算量。帧率数字统计的是浏览器渲染循环，无法单独反映 GPU 耗时。'},
+    ],
+  },
   {
     slug: 'vibe-coding-notes',
     date: '2026.07.30',

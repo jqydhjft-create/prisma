@@ -1,0 +1,168 @@
+.assembly-lab {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  color: #fff;
+  background: radial-gradient(ellipse 72% 68% at 44% 36%, #444e5b, #1f252f 55%, #0b1018);
+  font:
+    14px/1.5 'Microsoft YaHei',
+    'PingFang SC',
+    sans-serif;
+  text-align: left;
+  container-type: size;
+  user-select: none;
+  isolation: isolate;
+}
+.assembly-lab canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+  filter: drop-shadow(2px 18px 12px rgb(0 0 0 / 40%));
+}
+.assembly-lab button {
+  color: #fff;
+  cursor: pointer;
+  border: 1px solid #ffffff22;
+  background: #0c111adc;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  font: inherit;
+  border-radius: 11px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 6px 10px;
+  transition: background 0.16s;
+}
+.assembly-lab button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.assembly-lab button:hover:enabled {
+  background: #303b4d;
+}
+.assembly-lab button:focus-visible {
+  outline: 2px solid #a9c7ff;
+  outline-offset: 2px;
+}
+.assembly-lab button[hidden] {
+  display: none;
+}
+.assembly-head,
+.assembly-view {
+  position: absolute;
+  top: 20px;
+}
+.assembly-head {
+  left: 24px;
+  pointer-events: none;
+}
+.assembly-head div,
+.assembly-tools div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.assembly-head strong {
+  font-weight: 500;
+}
+.assembly-head span {
+  margin-left: 8px;
+  font-size: 12px;
+  color: #ccd7e8;
+  font-variant-numeric: tabular-nums;
+}
+.assembly-head i {
+  flex: 1;
+  height: 3px;
+  border-radius: 3px;
+  margin-top: 10px;
+  background: #ffffff2a;
+}
+.assembly-head i[data-on='true'] {
+  background: #588eff;
+}
+.assembly-view {
+  right: 24px;
+}
+.assembly-lab .assembly-pin {
+  transform: translate(-50%, -50%);
+  position: absolute;
+  padding: 6px 13px;
+  min-height: 32px;
+  font-size: 12px;
+  border-radius: 22px;
+  background: #112035e6;
+  border-color: #6093ff99;
+  white-space: nowrap;
+}
+.assembly-pin span {
+  width: 6px;
+  height: 6px;
+  border-radius: 100%;
+  background: #77a9ff;
+  box-shadow: 0 0 0 4px #427fff45;
+}
+.assembly-tools {
+  position: absolute;
+  left: 50%;
+  bottom: 21px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.assembly-tools p {
+  margin: 0 0 11px;
+  font-size: 13px;
+  color: #d2d9e4;
+  text-shadow: 0 1px 6px black;
+  text-align: center;
+}
+.assembly-tools p[data-snap='true'] {
+  color: #7fffd7;
+}
+.assembly-tools div {
+  justify-content: center;
+}
+.assembly-tools .assembly-next {
+  min-width: 152px;
+  background: #336ff0;
+}
+.assembly-tools .assembly-next:hover:enabled {
+  background: #427fff;
+}
+.assembly-error {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1rem;
+  padding: 1rem;
+}
+@container (max-width: 500px) or (max-height: 420px) {
+  .assembly-head {
+    left: 14px;
+    top: 12px;
+  }
+  .assembly-view {
+    right: 14px;
+    top: 12px;
+  }
+  .assembly-tools {
+    bottom: 12px;
+  }
+  .assembly-tools p {
+    font-size: 12px;
+    margin-bottom: 7px;
+  }
+}
+@container (max-height: 340px) {
+  .assembly-tools p {
+    display: none;
+  }
+  .assembly-lab .assembly-pin {
+    display: none;
+  }
+}

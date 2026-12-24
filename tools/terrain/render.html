@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>冰川夜景 · 离线地形渲染</title>
+<style>body{background:#234897;color:white}canvas{width:100%}a{color:inherit}</style>
+<canvas></canvas>
+<p>请在支持 WebGL 2 的桌面浏览器中打开此文件。蓝色为预览背景，导出的天空透明。将导出文件放入 public 目录即可替换首页山景。</p>
+<p><a download="ridge.webp">正在渲染…</a></p>
+<script id="height" type="x-shader/x-fragment">
+#version 300 es
+precision highp float;
+
+uniform int layer;
+out vec4 surface;
+
+vec2 random2(vec2 p) {
+    vec3 v = fract(p.xyx * vec3(.1031,.1030,.0973));
+    v += dot(v,v.yzx+33.33);
+    return fract((v.xx+v.yz)*v.zy)*2.-1.;
+}
+
+float noise(vec2 p) {
+    vec2 i=floor(p), f=fract(p);
+    vec2 u=f*f*(3.-2.*f);
+    return mix(mix(dot(random2(i), f), dot(random2(i+vec2(1,0)), f-vec2(1,0)),u.x),
+               mix(dot(random2(i+vec2(0,1)), f-vec2(0,1)), dot(random2(i+vec2(1)), f-vec2(1)),u.x),u.y)*1.8;
+}
+
+float mountain(float x, float center, float peak, float slope) {
+    return peak-abs(x-center)*slope;
+}
+
+// 五层山脊由远及近。x 是最终图片中的横坐标，返回值是相对于底部的高度。
+float profile(float x) {
+    if (layer==0) return 360.-55.*exp(-pow(abs(x-2080.)/420.,2.));
+    if (layer==1) {
+        float y=max(209.,mountain(x,960.,402.,.37));
+        y=max(y,mountain(x,1420.,352.,.42));
+        y=max(y,mountain(x,1800.,346.,.57));
+        y=max(y,mountain(x,2350.,372.,.59));
+        y=max(y,mountain(x,2770.,491.,.50));
+        return y;
+    }
+    if (layer==2) {
+        float y=max(64.,mountain(x,145.,525.,.54));
+        y=max(y,mountain(x,418.,447.,.42));
+        y=max(y,mountain(x,657.,439.,.78));
+        y=max(y,mountain(x,1150.,314.,.33));
+        y=max(y,mountain(x,1550.,259.,.39));
+        y=max(y,mountain(x,2460.,301.,.61));
+        y=max(y,mountain(x,2830.,404.,.44));
+        y=max(y,mountain(x,3050.,547.,.79));
+        return y;
+    }
+    if (layer==3) {
+        float y=max(58.,mountain(x,195.,377.,.31));
+        y=max(y,mountain(x,819.,251.,.41));
+        y=max(y,mountain(x,1320.,205.,.35));
+        y=max(y,mountain(x,1950.,170.,.28));
+        y=max(y,mountain(x,2720.,310.,.39));
+        y=max(y,mountain(x,3190.,461.,.53));
+        return y;
+    }
+    return max(max(60.,320.-x*.20),max(143.-abs(1490.-x)*.22,303.-(3200.-x)*.27));
+}
+
+void main(){
+    vec2 p=gl_FragCoord.xy-vec2(800,800);
+    vec2 uv=p+float(layer)*vec2(3241.,4271.);
+    vec2 warp=vec2(noise(uv/265.),noise(uv/336.)) * 104.;
+    warp+=vec2(noise(uv/72.),noise(uv/85.))*21.;
+    float detail=layer==0?.54:layer==1?.83:1.;
+    float ridge=140.*noise(vec2(uv.x/420.,4.));
+    float base=profile(p.x+warp.x*.53) - abs(p.y-ridge+warp.y*.48)*.62;
+
+    mat2 rot=mat2(.8,.6,-.6,.8);
+    vec2 q=(uv+warp*.52)/ (316.*detail);
+    float amplitude=130.*detail;
+    float accum=0.;
+    float snow=0.;
+    float weight=1.;
+    for(int i=0;i<10;i++) {
+        float n=noise(q);
+        float r=.34-abs(n);
+        float term=mix(r,n,.25)*weight;
+        accum+=amplitude*term;
+        if(i>2 && i<8) snow+=term;
+        weight=clamp(.92+r*1.2,.35,1.);
+        q=rot*q*2.01+0.22;
+        amplitude*=.54;
+    }
+    surface=vec4(base+accum,snow,noise(uv/65.),noise(uv/17.));
+}
+</script>
+<script id="project" type="x-shader/x-vertex">
+#version 300 es
+precision highp float;
+uniform highp sampler2D field;
+out vec3 pos;
+void main() {
+    ivec2 id=ivec2(gl_VertexID/2+798, gl_InstanceID+gl_VertexID%2);
+    vec2 p=vec2(id)+.5-vec2(800);
+    float h=texelFetch(field,id,0).r;
+    pos=vec3(p.x,h,p.y);
+    gl_Position=vec4(p.x/1600.-1., h/320.-1., .99-float(id.y)/1100., 1.);
+}
+</script>
+<script id="light" type="x-shader/x-fragment">
+#version 300 es
+precision highp float;
+uniform int layer;
+uniform highp sampler2D field;
+in vec3 pos;
+out vec4 frag;
+
+vec4 read(vec2 p){
+    return texture(field,(p+vec2(800))/vec2(textureSize(field,0)));
+}
+
+float shadow(vec3 L){
+    // 朝光源步进采样高度场，远处加大步长以减少纹理读取。
+    float t=2.;
+    float value=1.;
+    for (int i=0;i<43;i++) {
+        float gap=pos.y+t*L.y-read(pos.xz+t*L.xz).r;
+        value=min(value,clamp(.5+gap*8./t,0.,1.));
+        if(value==0.) break;
+        t=t*1.138+.7;
+    }
+    return value;
+}
+
+vec3 normal(float e) {
+    vec2 v=vec2(e,0);
+    return normalize(vec3(read(pos.xz-v.xy).r-read(pos.xz+v.xy).r,
+                          e*2.,read(pos.xz-v.yx).r-read(pos.xz+v.yx).r));
+}
+void main(){
+    vec4 data=read(pos.xz);
+    vec3 N=normal(1.);
+    vec3 largeN=normal(8.);
+    float x=pos.x/3200.;
+    vec3 L=normalize(vec3(2180.-pos.x,445.,-314.));
+    float visibility=shadow(L);
+    float direct=max(dot(N,L),0.)*visibility;
+    float snow=smoothstep(.40,.79,N.y*.45+largeN.y*.55+.11*data.b-.12*data.g+.04*data.a+.0015*(pos.y-320.));
+    float grain=fract(sin(dot(gl_FragCoord.xy,vec2(131.766,34.991)))*1375.);
+    float albedo=mix(.19,1.,snow)*(.88+.18*grain+.08*data.a);
+    float sky=max(0.,largeN.y*.45+N.y*.55);
+    float key=mix(.51,1.,smoothstep(.30,.72,x));
+    vec3 rock=albedo*key*(vec3(.110,.242,.48)*sky*sky+vec3(.79,.95,1.2)*direct);
+    rock+=vec3(.010,.023,.044)*sky;
+    if(layer==4) rock*=.42;
+    float d=float(4-layer)-pos.z*.00092;
+    float halo=exp(-pow(abs(x-.68)*4.1,2.));
+    float fog=clamp(pow(max(0.,d*.25),1.75),0.,1.);
+    vec3 air=mix(vec3(.05,.17,.43),vec3(.19,.52,1.),halo);
+    frag=vec4(mix(rock,air,fog*.77),1.);
+}
+</script>
+<script>
+const canvas = document.querySelector('canvas')
+canvas.width = 6400
+canvas.height = 1280
+const gl = canvas.getContext('webgl2', {antialias:false,preserveDrawingBuffer:true})
+if (!gl || !gl.getExtension('EXT_color_buffer_float') || !gl.getExtension('OES_texture_float_linear')) {
+    document.querySelector('a').textContent = '此浏览器不支持 WebGL 2 浮点纹理，请使用开启硬件加速的 Chrome 或 Edge。'
+    throw new Error('WebGL 2 floating point textures required.')
+}
+
+function program(vertex,fragment) {
+    const program=gl.createProgram()
+    function attach(type,source) {
+        const shader=gl.createShader(type)
+        gl.shaderSource(shader,source.trim())
+        gl.compileShader(shader)
+        if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader))
+        gl.attachShader(program, shader)
+    }
+    attach(gl.VERTEX_SHADER,vertex)
+    attach(gl.FRAGMENT_SHADER,document.getElementById(fragment).textContent)
+    gl.linkProgram(program)
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program))
+    return program
+}
+
+const height=program(`#version 300 es
+void main() {
+    vec2 coords[3]=vec2[3](vec2(-1.,-1.),vec2(-1.,3.),vec2(3.,-1.));
+    gl_Position=vec4(coords[gl_VertexID],0.,1.);
+}`, 'height')
+const light=program(document.getElementById('project').textContent,'light')
+const target=gl.createFramebuffer()
+gl.bindFramebuffer(gl.FRAMEBUFFER,target)
+const tex=gl.createTexture()
+gl.bindTexture(gl.TEXTURE_2D,tex)
+for(const key of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D,key,gl.LINEAR)
+for(const key of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D,key,gl.CLAMP_TO_EDGE)
+gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA32F,4800,2100)
+gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0)
+
+// 每层生成一张高程和材质贴图，再由远及近逐行投影网格。
+// 每侧留出 800 个采样点供边缘法线与阴影计算。最终缩小一半用于抗锯齿。
+for(let layer=0;layer<5;layer++) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER,target)
+    gl.viewport(0,0,4800,2100)
+    gl.useProgram(height)
+    gl.uniform1i(gl.getUniformLocation(height,'layer'),layer)
+    gl.drawArrays(gl.TRIANGLES,0,3)
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+    gl.viewport(0,0,canvas.width,canvas.height)
+    gl.useProgram(light)
+    gl.uniform1i(gl.getUniformLocation(light,'layer'),layer)
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,6410,2099)
+}
+const final=document.createElement('canvas')
+final.width=3200
+final.height=640
+final.getContext('2d').drawImage(canvas,0,0,3200,640)
+const link=document.querySelector('a')
+link.href=final.toDataURL('image/webp',.92)
+link.textContent='下载 ridge.webp'
+</script>
+</html>

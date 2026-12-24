@@ -1,180 +1,189 @@
-import { useEffect, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
-import { ArrowRight } from 'lucide-react';
-import { WordsPullUp } from '@/components/WordsPullUp';
+import { useEffect, useRef, useState } from 'react'
+import { ArrowDown, ArrowUpRight, Box, Download, Menu, Rotate3D, RotateCcw, X } from 'lucide-react'
+import type { createScene } from '@/headset/scene'
 
-// Hero 背景视频（单视频，光标 X 位置对称擦洗）
-const HERO_VIDEO_URL = '/videos/hero-bg.mp4';
+const nav = [
+  ['首页', '#home'],
+  ['精选作品', '#works'],
+  ['技术笔记', '#notes'],
+  ['关于我', '#about'],
+]
 
-const NAV_ITEMS = [
-  { label: '关于我', href: '#about' },
-  { label: '技术栈', href: '#features' },
-  { label: '作品', href: '#works' },
-  { label: '笔记', href: '#notes' },
-  { label: '联系我', href: '#contact' },
-];
-
-export function Hero() {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const rafRef = useRef<number | null>(null);
-  const mouseXRef = useRef<number | null>(null);
-
-  // 触摸设备回退：自动播放（首渲染即检测，避免闪烁）
-  const [isTouch] = useState(
-    () =>
-      typeof window !== 'undefined' &&
-      (window.matchMedia('(pointer: coarse)').matches ||
-        'ontouchstart' in window)
-  );
-
-  useEffect(() => {
-    if (isTouch) return;
-    const container = containerRef.current;
-    if (!container) return;
-
-    const scrub = (video: HTMLVideoElement | null, progress: number) => {
-      // 关键：仅在上一次跳转渲染完成后再请求新跳转，防止抖动
-      if (!video || video.seeking || !video.duration) return;
-      const clamped = Math.max(0, Math.min(1, progress));
-      const time = clamped * video.duration;
-      if (Math.abs(video.currentTime - time) > 0.04) {
-        video.currentTime = time;
-      }
-    };
-
-    const processScrub = () => {
-      rafRef.current = null;
-      const clientX = mouseXRef.current;
-      if (clientX === null) return;
-
-      // 全局映射：光标 X 从容器左边界到右边界 → currentTime 0...duration
-      const rect = container.getBoundingClientRect();
-      const x = clientX - rect.left;
-      const progress = x / rect.width;
-      scrub(videoRef.current, progress);
-    };
-
-    const handleMouseMove = (e: MouseEvent) => {
-      mouseXRef.current = e.clientX;
-      if (rafRef.current === null) {
-        rafRef.current = requestAnimationFrame(processScrub);
-      }
-    };
-
-    container.addEventListener('mousemove', handleMouseMove);
-    return () => {
-      container.removeEventListener('mousemove', handleMouseMove);
-      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
-    };
-  }, [isTouch]);
-
+function Navigation() {
+  const [open, setOpen] = useState(false)
   return (
-    <section className="h-screen w-full p-4 md:p-6">
-      <div
-        ref={containerRef}
-        className="relative w-full h-full rounded-2xl md:rounded-[2rem] overflow-hidden"
+    <header
+      className="wrap topbar"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') setOpen(false)
+      }}
+    >
+      <a href="#home" className="brand" onClick={() => setOpen(false)}>
+        <img alt="" src="./mark.svg" />
+        Lvsi
+      </a>
+      <nav id="nav" aria-label="主导航" className={open ? 'opened' : ''}>
+        {nav.map(([label, id]) => (
+          <a key={id} href={id} onClick={() => setOpen(false)}>
+            {label}
+          </a>
+        ))}
+      </nav>
+      <a className="pill get-in-touch" href="#contact" onClick={() => setOpen(false)}>
+        联系我 <ArrowUpRight size={18} />
+      </a>
+      <button
+        className="menu"
+        aria-controls="nav"
+        aria-label={open ? '收起导航' : '展开导航'}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
       >
-        {/* 背景视频：桌面光标擦洗，触摸设备自动播放；画面锚点在顶部 */}
-        <video
-          ref={videoRef}
-          src={HERO_VIDEO_URL}
-          autoPlay={isTouch}
-          loop={isTouch}
-          muted
-          playsInline
-          preload="auto"
-          className="absolute inset-0 w-full h-full object-cover object-top"
+        {open ? <X /> : <Menu />}
+      </button>
+    </header>
+  )
+}
+
+function Viewer({ paused }: { paused: boolean }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const scene = useRef<ReturnType<typeof createScene> | null>(null)
+  const [mode, setMode] = useState<'loading' | 'active' | 'still'>('loading')
+  const [wire, setWire] = useState(false)
+  useEffect(() => {
+    const target = canvas.current!
+    let disposed = false
+    const fail = () => {
+      if (!disposed) {
+        scene.current?.pause(true)
+        setMode('still')
+      }
+    }
+    target.addEventListener('webglcontextlost', fail)
+    import('@/headset/scene')
+      .then(({ createScene }) => {
+        if (disposed) return
+        if (!target.getContext('webgl2', { alpha: true, antialias: true })) return fail()
+        scene.current = createScene(target)
+        setMode('active')
+      })
+      .catch(fail)
+    return () => {
+      disposed = true
+      target.removeEventListener('webglcontextlost', fail)
+      scene.current?.dispose()
+      scene.current = null
+    }
+  }, [])
+  useEffect(() => {
+    if (mode === 'active') scene.current?.pause(paused)
+  }, [mode, paused])
+  return (
+    <div className="viewer">
+      <div className="display-model">
+        <canvas
+          ref={canvas}
+          tabIndex={mode === 'active' ? 0 : -1}
+          aria-label="VR 头显模型。拖动或按方向键旋转，按 Home 复位。"
         />
+        {mode !== 'active' && <img src="./headset.webp" alt="银色 VR 头显的渲染图" />}
+      </div>
+      {mode === 'active' && (
+        <div className="viewer-tools">
+          <span>
+            <Rotate3D size={18} />
+            拖动旋转
+          </span>
+          <button
+            type="button"
+            aria-pressed={wire}
+            onClick={() => {
+              scene.current?.toggleWire(!wire)
+              setWire(!wire)
+            }}
+          >
+            <Box size={16} />
+            {wire ? '实体模式' : '线框模式'}
+          </button>
+          <button
+            type="button"
+            title="视角复位"
+            aria-label="头显视角复位"
+            onClick={() => scene.current?.reset()}
+          >
+            <RotateCcw size={16} />
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
 
-        {/* Noise overlay */}
-        <div className="noise-overlay absolute inset-0 opacity-[0.7] mix-blend-overlay pointer-events-none" />
+function Stars() {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const canvas = ref.current!
+    const ctx = canvas.getContext('2d')!
+    let seed = 380
+    function random() {
+      seed = (seed * 16807) % 2147483647
+      return seed / 2147483647
+    }
+    for (let i = 0; i < 1600; i++) {
+      const x = random() * 2350,
+        y = random() * 1100
+      const r = 0.28 + random() ** 6 * 1.48
+      const alpha = 0.18 + 0.63 * random()
+      ctx.fillStyle = 'rgba(207,224,255,' + alpha + ')'
+      if (r > 1.635) {
+        const g = ctx.createRadialGradient(x, y, 0, x, y, 7)
+        g.addColorStop(0, '#86b8ff66')
+        g.addColorStop(1, '#3573ff00')
+        ctx.fillStyle = g
+        ctx.fillRect(x - 12, y - 12, 24, 24)
+        ctx.fillStyle = '#deefff'
+      }
+      ctx.beginPath()
+      ctx.arc(x, y, r, 0, 2 * Math.PI)
+      ctx.fill()
+    }
+    return () => ctx.clearRect(0, 0, canvas.width, canvas.height)
+  }, [])
+  return <canvas aria-hidden="true" ref={ref} width="2350" height="1100" className="stars" />
+}
 
-        {/* Gradient overlay */}
-        <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/60 pointer-events-none" />
-
-        {/* Navbar */}
-        <nav className="absolute top-0 left-1/2 -translate-x-1/2 z-20">
-          <div className="bg-black rounded-b-2xl md:rounded-b-3xl px-4 py-2 md:px-8 flex items-center gap-3 sm:gap-6 md:gap-12 lg:gap-14">
-            {NAV_ITEMS.map((item) => (
-              <a
-                key={item.label}
-                href={item.href}
-                className="text-[10px] sm:text-xs md:text-sm whitespace-nowrap transition-colors duration-200"
-                style={{ color: 'rgba(225, 224, 204, 0.8)' }}
-                onMouseEnter={(e) => {
-                  (e.target as HTMLAnchorElement).style.color = '#E1E0CC';
-                }}
-                onMouseLeave={(e) => {
-                  (e.target as HTMLAnchorElement).style.color =
-                    'rgba(225, 224, 204, 0.8)';
-                }}
-              >
-                {item.label}
-              </a>
-            ))}
+export function Hero({ paused }: { paused: boolean }) {
+  return (
+    <section id="home" className="hero">
+      <Stars />
+      <img className="ridge" src="./ridge.webp" alt="" />
+      <Navigation />
+      <div className="wrap lead">
+        <div className="intro">
+          <div className="available">
+            <i /> OPEN TO WORK
           </div>
-        </nav>
-
-        {/* Hero content — bottom aligned */}
-        <div className="absolute bottom-0 left-0 right-0 z-10 p-6 md:p-10 pointer-events-none">
-          <div className="grid grid-cols-12 gap-4 items-end">
-            {/* Left 8 cols: heading */}
-            <div className="col-span-12 lg:col-span-8">
-              <h1
-                className="text-[22vw] sm:text-[20vw] md:text-[18vw] lg:text-[16vw] xl:text-[15vw] 2xl:text-[16vw] font-medium leading-[0.85] tracking-[-0.04em]"
-                style={{ color: '#E1E0CC' }}
-              >
-                <WordsPullUp text="Lvsi" showAsterisk={false} />
-              </h1>
-            </div>
-
-            {/* Right 4 cols: description + CTA */}
-            <div className="col-span-12 lg:col-span-4 flex flex-col items-start gap-6 pb-2 lg:pb-6">
-              <motion.p
-                initial={{ y: 20, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{
-                  duration: 0.8,
-                  delay: 0.5,
-                  ease: [0.16, 1, 0.3, 1],
-                }}
-                className="text-primary/70 text-xs sm:text-sm md:text-base"
-                style={{ lineHeight: 1.4 }}
-              >
-                AI 全栈开发工程师，以 Codex / Cursor / Claude Code 为核心生产力。
-                擅长 Prompt 工程与需求拆解，从 Python FastAPI 后端到 Vue3 前端，
-                再到 Docker 容器化部署，独立交付可运行的完整产品。
-              </motion.p>
-
-              <motion.div
-                initial={{ y: 20, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{
-                  duration: 0.8,
-                  delay: 0.7,
-                  ease: [0.16, 1, 0.3, 1],
-                }}
-                className="pointer-events-auto"
-              >
-                <a
-                  href="#works"
-                  className="group flex items-center gap-2 hover:gap-3 transition-all duration-300 bg-primary rounded-full pl-5 pr-2 py-2 text-black font-medium text-sm sm:text-base"
-                >
-                  <span>看看我的作品</span>
-                  <span className="bg-black rounded-full w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center transition-transform duration-300 group-hover:scale-110">
-                    <ArrowRight
-                      size={18}
-                      style={{ color: '#E1E0CC' }}
-                      strokeWidth={2}
-                    />
-                  </span>
-                </a>
-              </motion.div>
-            </div>
+          <h1>
+            你好，我是 <span>Lvsi</span>
+          </h1>
+          <h2>虚拟现实与 3D 交互开发</h2>
+          <p>
+            虚拟现实技术专业在读，关注空间交互与实时渲染。
+            <br className="intro-break" />
+            正在寻找 VR / XR 开发机会。
+          </p>
+          <div className="actions">
+            <a className="pill primary" href="#works">
+              查看作品 <ArrowDown size={18} />
+            </a>
+            <a className="pill outline" href="./Lvsi-XR.pdf" download>
+              <Download size={17} />
+              下载简历
+            </a>
           </div>
         </div>
+        <Viewer paused={paused} />
       </div>
     </section>
-  );
+  )
 }

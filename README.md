@@ -1,34 +1,65 @@
-# Lvsi 个人网站
+# Lvsi · 虚拟现实与 3D 交互开发
 
-基于 React 与 Vite 构建的个人作品集与技术笔记静态网站。
-
-## 技术栈
-
-- React
-- TypeScript
-- Vite
-- Tailwind CSS
-- Framer Motion
+中文求职作品集。页面使用 React、TypeScript、Vite 和 Three.js，三个原型均使用 AI 辅助开发。首屏头显和作品场景可实时操作。没有 WebGL 2 时首屏保留渲染图，作品可查看截图和实现说明。
 
 ## 本地运行
 
-```bash
-npm install
-npm run dev
+推荐 Node.js 22.12 或更高版本。Windows 可直接双击 `启动网站.bat`，也可以在项目根目录执行以下命令。
+
+```sh
+npm ci
+npm run dev -- --port 3001
 ```
 
-## 构建
+访问 [本地首页](http://localhost:3001/)。部署时请通过静态 HTTP 服务访问构建产物，浏览器直接打开文件无法正常加载 ES 模块。
 
-```bash
+| 入口 | 操作 | 实现 |
+| --- | --- | --- |
+| [首页](http://localhost:3001/) | 拖动或用方向键旋转头显，Home 复位，切换线框和实体 | `src/headset` 参数化曲面、弧面反射、按可见性渲染 |
+| [月面探索](http://localhost:3001/#works/lunar) | 拖动或用方向键环顾，选择编号或按 1 至 3 传送，0 返回着陆区 | `src/labs/lunar` 地形生成、实例化、WebXR 手柄射线 |
+| [镜头装配训练](http://localhost:3001/#works/assembly) | 依次安装调节环、光圈组件、对焦镜筒和前镜组。可以试错、撤销或重置 | `src/labs/assembly` 射线拾取、轴向投影、容差吸附 |
+| [星云粒子场](http://localhost:3001/#works/particles) | 按住拖动，改变粒子数、速度和吸引模式，观察 FPS | `src/labs/particles` GLSL、单次点云绘制、叠加混合 |
+| [技术笔记](http://localhost:3001/#notes) | 文章地址沿用 `#notes/<slug>` | `src/data/posts.ts` |
+
+### WebXR 实机验证
+
+月面探索在检测到支持沉浸式 VR 的设备后才显示进入按钮。头显浏览器访问已部署的 HTTPS 地址，或在设备本机使用 localhost。需要支持 `immersive-vr` 和 `local-floor`。桌面与触屏模拟测试不能替代实机测试。
+
+实机检查时记录头显型号、系统与浏览器版本，检查双眼图像、头部追踪、地面高度、手柄选点和会话退出后的桌面视角。分别访问三个站点，确认重复访问不会重复计数。正式投递前可以附一段实机录屏及测试条件。
+
+## 内容维护
+
+- 项目、联系方式、外部仓库地址在 `src/data/projects.ts`。图生视频项目链接到本地设计复盘。原站公开的 GitHub 用户名和邮箱已保留。
+- 作品封面来自实际场景截图，保存在 `public/works`。更换模型后可更新对应 WebP 和 `public/headset.webp`。
+- `tools/terrain/render.html` 用于离线生成透明山脉底图。站点只读取生成好的 `public/ridge.webp`。
+- 简历位于 `public/Lvsi-XR.pdf`。更新 `tools/resume.py` 中的内容后，可在安装了微软雅黑的 Windows 环境中用 Python 3、Pillow 和 ReportLab 重新生成。投递前请补充真实姓名、院校、预计毕业时间与个人贡献，并核对联系方式。
+
+## 构建与验证
+
+```sh
+npm run lint
 npm run build
+npx playwright install chromium
+npm test
 ```
 
-## 项目结构
+Windows 已安装 Edge 时也可以用 Edge 运行测试。测试脚本在本机以 `/prisma/` 为前缀启动临时预览，检查简历下载、作品筛选、交互流程、笔记与演示跳转、移动端控件以及关闭 WebGL 后的回退。外部仓库的公开性需另行核对。
 
-```text
-src/      页面、组件与本地内容数据
-public/   图片、视频与字体等静态资源
+## GitHub 管理
+
+远端为 [jqydhjft-create/prisma](https://github.com/jqydhjft-create/prisma)。本地改版分支为 `feat/xr-portfolio`。在有仓库写入权限的终端中执行以下命令，按 Git 凭据管理器提示完成 GitHub 登录。
+
+```sh
+git push -u origin feat/xr-portfolio
 ```
+
+推送后可以从该分支向 `main` 发起合并请求。[Portfolio 工作流](.github/workflows/portfolio.yml) 在推送和拉取请求时执行检查和构建。发布为手动触发，以便先检查简历与邮箱等公开信息。
+
+1. 将工作流合入默认分支。在仓库 Settings → Pages 中选择 GitHub Actions 为发布源。
+2. 在 Actions → Portfolio → Run workflow 选择要发布的分支，勾选 Publish this build to GitHub Pages。
+3. 发布成功后，以工作流输出的地址为准。用未登录仓库的浏览器复核首页、三条作品直链、PDF 下载与外部项目入口。
+
+其他静态托管平台可直接上传 `dist` 的内容。采用相对资源路径和哈希路由，无需额外路由重写。
 
 ## 许可证
 
