@@ -71,6 +71,37 @@ export function walker() {
   }
 }
 
+// Accumulate the duration of each input direction between rendered frames.
+// A tap can begin and end before a busy GPU presents its next frame.
+export function movementBuffer() {
+  const direction = new T.Vector2()
+  const pending = new T.Vector2()
+  const sample = new T.Vector2()
+  let previous = 0
+  const maxStep = 0.16
+  function record(now: number) {
+    pending.addScaledVector(direction, T.MathUtils.clamp((now - previous) / 1000, 0, maxStep))
+    previous = now
+  }
+  return {
+    set(x: number, z: number, now = performance.now()) {
+      record(now)
+      direction.set(x, z).clampLength(0, 1)
+    },
+    consume(now = performance.now()) {
+      record(now)
+      sample.copy(pending).clampLength(0, maxStep)
+      pending.set(0, 0)
+      return sample
+    },
+    moving: () => direction.lengthSq() > 0,
+    clear() {
+      direction.set(0, 0)
+      pending.set(0, 0)
+    },
+  }
+}
+
 export function walkingInput(
   parent: HTMLElement,
   signal: AbortSignal,
@@ -80,10 +111,16 @@ export function walkingInput(
 ) {
   const stick = new T.Vector2()
   const keys = new Set<string>()
+  const input = movementBuffer()
   const active = (k: string) => Number(keys.has(k))
+  const change = () => {
+    input.set(stick.x + active('d') - active('a'), stick.y + active('s') - active('w'))
+    wake()
+  }
   const clear = () => {
     keys.clear()
     stick.set(0, 0)
+    input.clear()
   }
   window.addEventListener(
     'keydown',
@@ -95,18 +132,29 @@ export function walkingInput(
       e.preventDefault()
       if (key === 'e') {
         if (!e.repeat) onUse()
-      } else keys.add(key)
-      wake()
+      } else if (!keys.has(key)) {
+        keys.add(key)
+        change()
+      }
     },
     { signal },
   )
-  window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()), { signal })
+  window.addEventListener(
+    'keyup',
+    (e) => {
+      if (keys.delete(e.key.toLowerCase())) change()
+    },
+    { signal },
+  )
   window.addEventListener('blur', clear, { signal })
   document.addEventListener('visibilitychange', clear, { signal })
   return {
-    stick,
     clear,
-    x: () => stick.x + active('d') - active('a'),
-    z: () => stick.y + active('s') - active('w'),
+    moving: input.moving,
+    consume: input.consume,
+    steer(x: number, z: number) {
+      stick.set(x, z)
+      change()
+    },
   }
 }

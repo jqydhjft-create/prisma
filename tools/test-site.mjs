@@ -171,8 +171,20 @@ try {
   await btn('手动行走').click()
   const manualCanvas = select('.isle canvas')
   const fromPier = await manualCanvas.screenshot()
-  await manualCanvas.press('w', { delay: 350 })
-  assert(!fromPier.equals(await manualCanvas.screenshot()))
+  await manualCanvas.focus()
+  await page.keyboard.down('w')
+  try {
+    // Wait for rendered frames rather than assuming a fixed CPU/GPU speed.
+    await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+        }),
+    )
+  } finally {
+    await page.keyboard.up('w')
+  }
+  assert(!fromPier.equals(await manualCanvas.screenshot()), 'W should move the keeper away from the dock')
   await btn('自动寻路').click()
   await btn('点亮灯塔').click()
   assert.match(await islandHint.innerText(), /尚未放下/)

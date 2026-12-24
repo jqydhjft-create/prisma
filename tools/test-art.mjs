@@ -12,7 +12,7 @@ await build({
   stdin: {
     contents: `
   export * from './src/labs/island/route.ts'
-  export {walker} from './src/labs/island/walk.ts'
+  export {walker, movementBuffer} from './src/labs/island/walk.ts'
   export {makeIsland,graybox} from './src/labs/island/world.ts'
   export {turbofan} from './src/labs/jet/model.ts'
   `,
@@ -24,12 +24,28 @@ await build({
   bundle: true,
   outfile: entry,
 })
-const { turbofan, makeIsland, graybox, position, pathTo, roads, walker } = await import(
+const { turbofan, makeIsland, graybox, position, pathTo, roads, walker, movementBuffer } = await import(
   pathToFileURL(entry)
 )
 await unlink(entry)
 const plane = new Vector3()
 const manual = walker()
+
+// The entire press takes place between frames. Consume it once and only once.
+const input = movementBuffer()
+input.set(0, -1, 1000)
+input.set(0, 0, 1050)
+const tap = input.consume(1500)
+const dock = position('dock')
+manual.move(dock, tap.x, tap.y, 3.23, 0, false)
+assert(Math.abs(dock.z - (9.25 - 0.05 * 3.23)) < 0.0001)
+assert.equal(input.consume(1520).length(), 0)
+input.set(1, -1, 1600)
+assert(Math.abs(input.consume(1700).length() - 0.1) < 0.0001, 'Diagonal speed must be normalized')
+assert(input.consume(3500).length() < 0.161, 'A long stall must not teleport the player')
+input.clear()
+assert.equal(input.consume(3600).length(), 0)
+assert(!input.moving())
 
 for (const [a, b, kind] of roads) {
   const segment = position(b).sub(position(a))

@@ -151,11 +151,10 @@ export function explore(
     emit()
     canvas.focus({ preventScroll: true })
   }
-  function move(dt: number) {
-    const x = input.x(),
-      z = input.z()
+  function move() {
+    const delta = input.consume()
     last.copy(standing)
-    const d = player.move(standing, x, z, dt * 3.23, yaw, lower >= 1)
+    const d = player.move(standing, delta.x, delta.y, 3.23, yaw, lower >= 1)
     stride += d * 3.34
     figure.position.copy(standing)
     if (d > 0.0001) {
@@ -326,7 +325,7 @@ export function explore(
     }
     legs[0].rotation.x = route.length ? 0.58 * Math.sin(stride) : 0
     legs[1].rotation.x = -legs[0].rotation.x
-    if (state.manual) move(dt)
+    if (state.manual) move()
     if (has('mill')) lower = Math.min(1, lower + dt * (motion.matches ? 10 : 0.81))
     world.bridge.setAngle((1 - T.MathUtils.smoothstep(lower, 0, 1)) * 0.685)
     plan.update(lower >= 1)
@@ -392,10 +391,7 @@ export function explore(
     })
     renderer.render(scene, camera)
     return (
-      !motion.matches ||
-      (state.manual && Boolean(input.x() || input.z())) ||
-      route.length > 0 ||
-      (has('mill') && lower < 1)
+      !motion.matches || (state.manual && input.moving()) || route.length > 0 || (has('mill') && lower < 1)
     )
   })
   return {
@@ -406,10 +402,7 @@ export function explore(
     follow,
     manual,
     interact,
-    steer(x: number, y: number) {
-      input.stick.set(x, y)
-      stage.invalidate()
-    },
+    steer: input.steer,
     night() {
       state.night = !state.night
       emit()
