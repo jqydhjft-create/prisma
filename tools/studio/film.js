@@ -1,11 +1,11 @@
 // Fixed time steps keep camera moves and shader timing independent of encoding speed.
 import * as T from 'three'
 import { setup, setOrbit } from '../../src/labs/stage'
-import { studio } from '../../src/labs/jet/studio'
+import { jetRenderer } from '../../src/labs/jet/render'
 import { turbofan } from '../../src/labs/jet/model'
 import { instancePetals } from '../../src/labs/jet/rig'
-import { afterburner } from '../../src/labs/jet/plume'
 import { explore } from '../../src/labs/island/island'
+import { widescreen } from './widescreen'
 import '@fontsource-variable/manrope'
 
 const { smoothstep, lerp } = T.MathUtils
@@ -88,11 +88,10 @@ function caption(t, duration) {
 
 function shootJet() {
   chapter = '01'
-  studio(renderer, scene)
   const model = turbofan()
   scene.add(model.model)
   const sync = instancePetals(model)
-  const flame = afterburner(scene, false)
+  const picture = jetRenderer(renderer, scene, camera, model)
   let rotor = 0
   return (t, dt) => {
     let power = 0.27 + 0.614 * smoothstep(t, 0.43, 3.25)
@@ -106,12 +105,12 @@ function shootJet() {
       pose(-2.63, 0.04, 0, 7.952 - a * 0.282, -1.8 + 0.135 * a, 0.018 + 0.028 * a)
       power = 0.172
     } else if (t < 10.57) {
-      title(7.29, '机匣与管线', '按材质区分金属、陶瓷涂层和线束')
+      title(7.29, '机匣与管线', '用粗糙度变化和法线扰动表现拉丝与磨损')
       const a = t - 7.29
       pose(-0.622 + 0.408 * a, 0.255, 0, 4.164 + 0.085 * a, -0.318 + 0.173 * a, 0.235 - 0.088 * a)
       power = 0.292
     } else if (t < 14.26) {
-      title(10.57, '尾喷口与焰流', '推力改变喷口开度，体积采样形成菱形焰纹')
+      title(10.57, '尾喷口与焰流', '推力改变喷口开度和焰色，深度图控制体积尾焰的遮挡')
       const a = t - 10.57
       pose(3.445 + 0.298 * a, 0, 0, 7.312 + 0.486 * a, 0.825 - 0.171 * a, 0.174 - 0.016 * a)
       power = 0.223 + 0.777 * smoothstep(a, 0.132, 2.421)
@@ -122,7 +121,7 @@ function shootJet() {
       pose(-0.334, -0.312, 0, 10.513 + w * 6.83, -0.334 + 0.075 * a, 0.179 - 0.018 * a)
       power = 1 - smoothstep(a, 0.02, 0.77)
     } else {
-      title(20.08, 'VX-07   /   整机', '可在浏览器中切换镜位、拆装和检查线框')
+      title(20.08, 'VX-07   /   整机', '在网页中按 L 切换光照，按 E 拆装，按 W 查看线框')
       const a = t - 20.08
       pose(0.295, -0.287, 0, 11.73 + 0.172 * a, -0.516 - 0.107 * a, 0.124 + 0.031 * a)
       power = 0.982 * smoothstep(a, 0, 0.826)
@@ -132,8 +131,20 @@ function shootJet() {
     model.compressor.rotation.x = model.turbine.rotation.x = -rotor * 1.48
     model.pose(open, power)
     sync()
-    flame.tick(t, power, Math.sqrt(power) * (1 - smoothstep(open, 0, 0.04)))
-    renderer.render(scene, camera)
+    const distance = camera.position.distanceTo(v)
+    camera.focus =
+      t < 4.18
+        ? distance - 1.88
+        : t < 7.29
+          ? distance - 0.28
+          : t < 10.57
+            ? distance - 1.22
+            : t < 14.26
+              ? distance - 0.2
+              : t < 20.08
+                ? 0
+                : distance - 1.84
+    picture.draw(t, power, 1 - smoothstep(open, 0, 0.04))
     caption(t, 23)
   }
 }
@@ -232,7 +243,12 @@ function shootIsland() {
 
 await document.fonts.load('700 25px "Manrope Variable"')
 const which = new URLSearchParams(location.search).get('project')
-const renderFrame = which === 'jet' ? shootJet() : shootIsland()
+const renderFrame =
+  which === 'wide'
+    ? widescreen(stage, pose, ctx, raw, innerWidth < 1200)
+    : which === 'jet'
+      ? shootJet()
+      : shootIsland()
 window.grabFrame = (time, dt, keep = true) => {
   const debug = renderFrame(time, dt)
   if (!keep) return ''

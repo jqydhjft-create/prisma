@@ -6,15 +6,15 @@ type Engine = ReturnType<typeof turbofan>
 
 // Collapse duplicate nozzle hardware for real-time drawing. Keep the export hierarchy editable.
 export function instancePetals(engine: Engine) {
-  const { petals, groups } = engine
-  const exhaust = groups[5]
+  const { petals } = engine
+  const vector = engine.vector
   const batches = petals[0].children.map((piece) => {
     const { geometry, material } = piece as T.Mesh
     const batch = new T.InstancedMesh(geometry, material, petals.length)
     batch.name = piece.name
     batch.castShadow = batch.receiveShadow = true
     batch.frustumCulled = false
-    exhaust.add(batch)
+    vector.add(batch)
     return batch
   })
   petals.forEach((leaf) => {
@@ -36,10 +36,10 @@ export function instancePetals(engine: Engine) {
 }
 export const views = ['整机', '进气口', '管线', '尾喷口', '剖视']
 const standard = [
-  { yaw: -0.789, pitch: 0.214, zoom: 1, x: 0.473, y: -0.536, d: 11.93, w: 18.88 },
+  { yaw: -0.794, pitch: 0.235, zoom: 1, x: 0.36, y: -0.49, d: 11.32, w: 17.83 },
   { yaw: -1.501, pitch: 0.054, zoom: 1, x: -2.441, y: -0.164, d: 9.148, w: 9.212 },
   { yaw: -0.073, pitch: 0.16, zoom: 1, x: 0.123, y: -0.183, d: 7.419, w: 9.67 },
-  { yaw: 0.726, pitch: 0.156, zoom: 1, x: 2.534, y: -0.421, d: 8.815, w: 11.92 },
+  { yaw: 0.747, pitch: 0.13, zoom: 1, x: 3.358, y: -0.209, d: 7.74, w: 12.17 },
   { yaw: -0.22, pitch: 0.237, zoom: 1, x: 0.087, y: -0.184, d: 9.51, w: 14.32 },
 ]
 const exploded = [
@@ -62,6 +62,7 @@ export function rig(camera: T.PerspectiveCamera) {
   const aim = new T.Vector3()
   const current = { ...standard[0] }
   let roll = 0
+  let focusOffset = 1.82
   return function frame(
     dt: number,
     immediate: boolean,
@@ -96,6 +97,10 @@ export function rig(camera: T.PerspectiveCamera) {
       camera.translateX(-0.028 * vertical * length)
     }
     camera.updateMatrixWorld()
+    // Focus a little in front of the axis, on the near surface. The diagram
+    // and disassembly views need full depth of field.
+    focusOffset += ((open ? 0 : [1.82, 0.32, 1.19, 0.24, 0][part]) - focusOffset) * k
+    camera.focus = open || part === 4 ? 0 : length / current.zoom - focusOffset
     return (
       Math.abs(current.yaw - view.yaw) +
         Math.abs(current.pitch - view.pitch) +

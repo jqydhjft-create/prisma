@@ -56,4 +56,17 @@ foreach ($name in 'jet-studio','jet-parts','island-studio','island-crossing') {
 }
 ```
 
+单独输出 VX-07 时，保持本地预览服务运行，并在另一窗口从项目根目录执行以下命令。默认使用 Edge 或 Playwright Chromium，成片需要 FFmpeg。宽银幕短片为 20 秒、2560 × 1080、24 fps 的无字幕静音版本。六个镜头每帧累积五次采样，剪切点处不混合相邻镜头。
+
+```powershell
+$env:LAB='jet'
+$env:STILLS='../VX-07-Cinematic/Stills'
+$env:OUTPUT='../VX-07-Cinematic'
+node tools/studio/covers.mjs
+node tools/studio/render-film.mjs --cinematic --proof
+node tools/studio/render-film.mjs --cinematic
+node tools/studio/render-film.mjs
+Remove-Item Env:LAB,Env:OUTPUT,Env:STILLS
+```
+
 改动后运行 `npm run lint`、`npm run build` 和 `npm test`。投递时建议用本人做过的具体修改、测试截图和对取舍的解释说明个人贡献，保留 AI 辅助制作的标注。

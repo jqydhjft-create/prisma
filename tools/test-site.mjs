@@ -89,6 +89,14 @@ try {
   await select('.project[href="#works/jet"]').click()
   const jet = select('.vx canvas')
   await select('.vx-dock').waitFor()
+  const filmMode=btn('电影光效')
+  assert.equal(await filmMode.getAttribute('aria-pressed'), 'true')
+  const filmShot=await jet.screenshot()
+  await filmMode.click()
+  assert.equal(await filmMode.getAttribute('aria-pressed'), 'false')
+  assert(!filmShot.equals(await jet.screenshot()), 'Lighting should change a frozen shot')
+  await jet.press('l')
+  assert.equal(await filmMode.getAttribute('aria-pressed'), 'true')
   await btn('尾喷口').click()
   const throttle = select('.vx-power input')
   await throttle.press('Home')
@@ -114,6 +122,7 @@ try {
     assert((await select('.vx-bottom p').innerText()).length > 8)
   }
   await jet.press('w')
+  assert(await filmMode.isDisabled())
   assert.equal(await select('.vx-actions button[aria-label="线框模式"]').getAttribute('aria-pressed'), 'true')
   await jet.press('Home')
   await btn('单独查看压气机').click()
@@ -136,7 +145,7 @@ try {
       await select('.lab-source').getAttribute('href'),
       profile + '/prisma/tree/' + revision + '/src/labs/' + id,
     )
-    assert.equal(await select('.lab-gallery div button').count(), 5)
+    assert.equal(await select('.lab-gallery div button').count(), id==='jet'?6:5)
     for (const thumb of await select('.lab-gallery div button').all()) {
       await thumb.click()
       assert.equal(await thumb.getAttribute('title'), await select('.lab-gallery figcaption').innerText())

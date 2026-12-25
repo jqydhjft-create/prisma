@@ -6,12 +6,13 @@ import { once } from 'node:events'
 import { resolve, join } from 'node:path'
 
 const draft = process.argv.includes('--proof')
-const width = draft ? 832 : 1920,
-  height = (width * 9) / 16
+const wide = process.argv.includes('--cinematic')
+const width = wide ? (draft ? 960 : 2560) : draft ? 832 : 1920,
+  height = wide ? (draft ? 406 : 1080) : (width * 9) / 16
 const out = resolve(process.env.OUTPUT || '../Lvsi-studio')
 await mkdir(out, { recursive: true })
 const ffmpeg = process.env.FFMPEG || 'ffmpeg'
-const fps = draft ? 10 : 30
+const fps = draft ? 10 : wide ? 24 : 30
 const base = process.env.SITE || 'http://localhost:3001/'
 const browser = await chromium.launch({
   channel:
@@ -20,23 +21,27 @@ const browser = await chromium.launch({
 })
 const results = []
 const proofKeys = {
+  wide: [0.7, 1.8, 3.2, 3.3, 4.9, 6.4, 6.5, 7.8, 8.9, 9, 10.8, 12.2, 12.3, 13.7, 15.2, 15.3, 17.6, 19.2],
   jet: [1, 3.6, 4.9, 7.1, 8.1, 10.3, 11.2, 13.3, 15.4, 17.2, 19.3, 21.7],
   island: [1.8, 3.7, 5.2, 6.6, 7.8, 9.6, 10.6, 12.9, 14.5, 15.9, 17.3, 19, 22.2],
 }
 try {
-  for (const [name, duration] of [
-    ['jet', 23],
-    ['island', 24],
-  ]) {
-    if (process.env.LAB && process.env.LAB !== name) continue
+  for (const [name, duration] of wide
+    ? [['wide', 20]]
+    : [
+        ['jet', 23],
+        ['island', 24],
+      ]) {
+    if (!wide && process.env.LAB && process.env.LAB !== name) continue
     const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'no-preference' })
-    page.on('pageerror', console.error)
+    const errors = []
+    page.on('pageerror', (error) => errors.push(error.message))
     page.on('console', (m) => {
-      if (m.type() === 'error') console.log(m.text().slice(0, 540))
+      if (m.type() === 'error') errors.push(m.text().slice(0, 1080))
     })
     await page.goto(base + 'tools/studio/film.html?project=' + name)
     await page.waitForFunction(() => typeof window.grabFrame === 'function', null, { timeout: 12000 })
-    const file = join(out, name + '-1080.mp4')
+    const file = join(out, wide ? 'VX-07-Scope.mp4' : name + '-1080.mp4')
     const proc = draft
       ? null
       : spawn(
@@ -83,11 +88,13 @@ try {
       for (let frame = 0; frame < duration * fps; frame++) {
         const t = frame / fps
         const keep = !draft || proofKeys[name].includes(t)
+        if (wide && !keep) continue
         const sample = await page.evaluate(
           ([t, dt, on]) => window.grabFrame(t, dt, on),
           [t, frame === 0 ? 0 : 1 / fps, keep],
         )
         if (!keep) continue
+        if (errors.length) throw Error(errors.join('\n'))
         const data = Buffer.from(sample.jpg, 'base64')
         if (draft) {
           console.log(name, t, sample.debug?.[1] || '')

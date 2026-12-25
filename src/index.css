@@ -836,7 +836,8 @@ footer {
 }
 .lab-gallery div {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 8px;
 }
 .lab-gallery button {

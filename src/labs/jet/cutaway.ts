@@ -35,6 +35,10 @@ export function sectionView({ groups }: ReturnType<typeof turbofan>, renderer: T
           let variant = cut.get(mat)
           if (!variant) {
             variant = mat.clone()
+            // Material.clone() omits shader hooks. Both variants must read the
+            // same finish maps and live throttle uniforms.
+            variant.onBeforeCompile = mat.onBeforeCompile
+            variant.customProgramCacheKey = mat.customProgramCacheKey
             variant.clippingPlanes = planes
             variant.clipIntersection = true
             variant.clipShadows = true

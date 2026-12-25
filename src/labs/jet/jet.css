@@ -18,6 +18,9 @@
 .vx canvas:active {
   cursor: grabbing;
 }
+.vx canvas.vx-vectoring {
+  cursor: crosshair;
+}
 .vx-loading {
   position: absolute;
   inset: 0;
@@ -65,6 +68,15 @@
 .vx button[aria-pressed='true'] {
   background: #304666;
   color: white;
+}
+.vx button.vx-light[aria-pressed='true'] {
+  color: #b6f2ff;
+  background: #143f54;
+  box-shadow: inset 0 0 0 1px #74e8ff36;
+}
+.vx button:disabled {
+  opacity: 0.48;
+  cursor: default;
 }
 .vx-top {
   position: absolute;
@@ -181,15 +193,15 @@
     right: 14px;
   }
 }
-@container (max-height:440px) and (min-width:458px) {
+@container (max-height:440px) and (min-width:525px) {
   .vx .vx-flow {
     top: 9px;
-    right: 222px;
+    right: 303px;
   }
 }
 @container (max-height:440px) and (min-width:736px) {
   .vx .vx-flow {
-    right: 304px;
+    right: 411px;
   }
 }
 .vx-guide {
@@ -317,10 +329,17 @@
     padding: 3px;
   }
 }
-@container (max-width:405px) {
+@container (max-width:462px) {
   .vx-actions span {
     display: none;
   }
+}
+@container (min-width:355px) and (max-width:462px) {
+  .vx-actions .vx-light span {
+    display: inline;
+  }
+}
+@container (max-width:405px) {
   .vx-actions button {
     padding: 0 9px;
   }
@@ -338,6 +357,9 @@
   }
 }
 @container (max-width:319px) {
+  .vx .vx-actions button {
+    padding: 0 5px;
+  }
   .vx button {
     padding: 0 6px;
   }

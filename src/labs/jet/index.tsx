@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect } from 'react'
-import { Axis3d, Box, Boxes, Expand, Focus, Play, Pause, Clapperboard, X, Gauge } from 'lucide-react'
+import { Axis3d, Box, Boxes, Expand, Focus, Play, Pause, Clapperboard, X, Gauge, Eclipse } from 'lucide-react'
 import { Fallback } from '../Film'
 import { initial, runJet } from './jet'
 import { sections } from './model'
@@ -61,7 +61,7 @@ export default function Jet({ hidden = false }: { hidden?: boolean }) {
   return (
     <div className="vx">
       <canvas
-        aria-label="VX-07 喷气式发动机。拖动旋转，滚轮缩放，E 分解，W 线框，空格暂停，Home 复位。"
+        aria-label="VX-07 喷气式发动机。悬停控制矢量喷口，拖动旋转，滚轮缩放，L 切换灯光，E 分解，W 线框，空格暂停，Home 复位。"
         ref={ref}
         tabIndex={0}
       />
@@ -102,6 +102,18 @@ export default function Jet({ hidden = false }: { hidden?: boolean }) {
               <button type="button" aria-pressed={show} onClick={() => app.current?.tour()}>
                 {show ? <X size={16} /> : <Clapperboard size={16} />}
                 {show ? '结束演示' : '自动演示'}
+              </button>
+              <button
+                type="button"
+                className="vx-light"
+                aria-label="电影光效"
+                aria-pressed={state.film && !wire}
+                disabled={wire}
+                title={wire ? '关闭线框后切换光照' : state.film ? '切换到棚拍光照 (L)' : '切换到电影光效 (L)'}
+                onClick={() => app.current?.lighting()}
+              >
+                <Eclipse size={16} />
+                <span>{state.film && !wire ? '电影光效' : '棚拍光照'}</span>
               </button>
               <button
                 type="button"
@@ -185,7 +197,7 @@ export default function Jet({ hidden = false }: { hidden?: boolean }) {
             </div>
             <div className="vx-guide">
               <Axis3d size={13} />
-              拖动旋转 · 双指或滚轮缩放
+              悬停控制矢量喷口 · 拖动旋转 · 双指或滚轮缩放
             </div>
           </div>
         </>

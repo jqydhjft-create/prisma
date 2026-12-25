@@ -3,8 +3,7 @@ import { orbit, setup } from '../stage'
 import { turbofan } from './model'
 import { streamlines } from './flow'
 import { sectionView } from './cutaway'
-import { studio, captureFinishes } from './studio'
-import { afterburner } from './plume'
+import { jetRenderer } from './render'
 import { instancePetals, rig, shot } from './rig'
 
 export const initial = {
@@ -15,6 +14,7 @@ export const initial = {
   part: 0,
   show: false,
   flow: true,
+  film: true,
 }
 export type Controls = typeof initial
 
@@ -22,13 +22,11 @@ export function runJet(canvas: HTMLCanvasElement, send: (state: Controls) => voi
   const stage = setup(canvas, fail)
   const { renderer, scene, camera, signal, motion } = stage
   const compact = canvas.clientWidth < 661
-  const light = studio(renderer, scene, stage.software)
   const engine = turbofan()
   const sync = instancePetals(engine)
-  const finishes = stage.software ? captureFinishes(renderer, scene, engine.model) : null
+  const picture = jetRenderer(renderer, scene, camera, engine, compact, stage.software)
   const section = sectionView(engine, renderer)
   const flow = streamlines(scene)
-  const exhaust = afterburner(scene, compact, stage.software)
   scene.add(engine.model)
   const frame = rig(camera)
   const state = { ...initial, paused: motion.matches }
@@ -40,8 +38,20 @@ export function runJet(canvas: HTMLCanvasElement, send: (state: Controls) => voi
   let playhead = 0,
     index = -1
   let active = 0
+  // The pointer steers a small two-axis vectoring offset around the projected
+  // nozzle hinge. Keep a separate target so the motion eases in and never
+  // snaps with the cursor.
+  const targetVector = new T.Vector2()
+  const vector = new T.Vector2()
+  const vectorPin = new T.Vector3()
   let previousPower = state.power,
     previousPause = state.paused
+  function clearVector() {
+    const wasActive = targetVector.lengthSq() >= 0.000001 || canvas.classList.contains('vx-vectoring')
+    targetVector.set(0, 0)
+    canvas.classList.remove('vx-vectoring')
+    if (wasActive) stage.invalidate()
+  }
   function emit() {
     send({ ...state })
     stage.invalidate()
@@ -63,10 +73,12 @@ export function runJet(canvas: HTMLCanvasElement, send: (state: Controls) => voi
   }
   function cameraView(part: number) {
     stopTour()
+    clearVector()
     focus(part)
   }
   function separate() {
     stopTour()
+    clearVector()
     state.open = !state.open
     focus(0)
   }
@@ -77,9 +89,14 @@ export function runJet(canvas: HTMLCanvasElement, send: (state: Controls) => voi
   }
   function toggleWire() {
     stopTour()
+    clearVector()
     state.wire = !state.wire
     engine.wireframe(state.wire)
-    finishes?.wireframe(state.wire)
+    emit()
+  }
+  function lighting() {
+    if (state.wire) return
+    state.film = !state.film
     emit()
   }
   function pause() {
@@ -108,8 +125,8 @@ export function runJet(canvas: HTMLCanvasElement, send: (state: Controls) => voi
       return
     }
     state.wire = false
+    clearVector()
     engine.wireframe(false)
-    finishes?.wireframe(false)
     previousPower = state.power
     previousPause = state.paused
     state.power = 83
@@ -158,10 +175,47 @@ export function runJet(canvas: HTMLCanvasElement, send: (state: Controls) => voi
     stopTour()
     stage.invalidate()
   })
+  const steer = (event: PointerEvent) => {
+    if (event.pointerType !== 'mouse' || event.buttons !== 0) return
+    if (state.open || state.wire || state.show) {
+      clearVector()
+      return
+    }
+    const rect = canvas.getBoundingClientRect()
+    if (!rect.width || !rect.height) return
+    engine.vector.getWorldPosition(vectorPin)
+    vectorPin.project(camera)
+    if (vectorPin.z < -1 || vectorPin.z > 1) {
+      clearVector()
+      return
+    }
+    const cx = (0.5 + vectorPin.x * 0.5) * rect.width
+    const cy = (0.5 - vectorPin.y * 0.5) * rect.height
+    const rx = Math.max(112, rect.width * 0.245)
+    const ry = Math.max(96, rect.height * 0.34)
+    const x = (event.clientX - rect.left - cx) / rx
+    const y = (event.clientY - rect.top - cy) / ry
+    if (Math.hypot(x, y) > 1.12) {
+      clearVector()
+      return
+    }
+    targetVector.set(T.MathUtils.clamp(x, -1, 1), T.MathUtils.clamp(-y, -1, 1))
+    canvas.classList.add('vx-vectoring')
+    stage.invalidate()
+  }
+  const releaseSteer = (event: PointerEvent) => {
+    if (event.pointerType && event.pointerType !== 'mouse') return
+    targetVector.set(0, 0)
+    stage.invalidate()
+  }
+  canvas.addEventListener('pointermove', steer, { signal })
+  canvas.addEventListener('pointerup', steer, { signal })
+  canvas.addEventListener('pointerleave', releaseSteer, { signal })
+  canvas.addEventListener('pointercancel', releaseSteer, { signal })
   canvas.addEventListener(
     'keydown',
     (e) => {
-      if (e.repeat) return
+      if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return
       if (e.key === ' ') {
         e.preventDefault()
         pause()
@@ -170,6 +224,7 @@ export function runJet(canvas: HTMLCanvasElement, send: (state: Controls) => voi
         home()
       } else if (e.key.toLowerCase() === 'e') separate()
       else if (e.key.toLowerCase() === 'w') toggleWire()
+      else if (e.key.toLowerCase() === 'l') lighting()
       else if (/^[1-7]$/.test(e.key) && +e.key <= (state.open ? 7 : 5)) cameraView(+e.key - 1)
     },
     { signal },
@@ -201,7 +256,7 @@ export function runJet(canvas: HTMLCanvasElement, send: (state: Controls) => voi
       pin.set(x, y, 0).project(camera)
       const px = (0.5 + 0.5 * pin.x) * w,
         py = (0.5 - 0.5 * pin.y) * h
-      const off = !show || py < 59 || (py < 119 && px > w - 282) || px < 41 || px > w - 41
+      const off = !show || py < 59 || (py < 119 && px > w - 387) || px < 41 || px > w - 41
       if (button.hidden !== off) button.hidden = off
       if (!off)
         button.style.transform =
@@ -225,22 +280,25 @@ export function runJet(canvas: HTMLCanvasElement, send: (state: Controls) => voi
       engine.compressor.rotation.x -= dt * active * 8.321
       engine.turbine.rotation.x -= dt * active * 8.321
     }
-    engine.pose(open, power * lit)
+    vector.lerp(targetVector, 1 - Math.exp(-dt * 8.4))
+    engine.aim(vector.x, vector.y)
+    picture.vector(vector.x, vector.y)
+    engine.pose(open, power * lit, vector.y, vector.x)
     section.set(!state.open && state.part === 4, state.wire)
     flow(state.paused ? 0 : dt, power, state.flow && !state.wire && !state.open && state.part === 4)
     sync()
-    exhaust.tick(time, power, state.wire ? 0 : lit * Math.sqrt(power))
     for (const [i, part] of engine.groups.entries())
       part.visible = !state.open || !state.part || state.part === i + 1
     const moving = frame(dt, first || motion.matches, view, state.open, state.part, canvas.clientHeight)
     if (state.open || open > 0 || first || labels.some((l) => !l.hidden)) projectLabels()
-    renderer.render(scene, camera)
+    picture.draw(time, power, lit, state.film, state.wire)
     first = false
     return (
       moving ||
       state.show ||
       open !== target ||
       (!state.paused && ((power > 0 && lit > 0) || active > 0.0001 || power !== request))
+      || vector.distanceToSquared(targetVector) > 0.000001
     )
   })
   return {
@@ -248,6 +306,7 @@ export function runJet(canvas: HTMLCanvasElement, send: (state: Controls) => voi
     separate,
     throttle,
     toggleWire,
+    lighting,
     pause,
     home,
     tour,
@@ -258,8 +317,7 @@ export function runJet(canvas: HTMLCanvasElement, send: (state: Controls) => voi
     suspend: stage.suspend,
     dispose() {
       section.dispose()
-      finishes?.dispose()
-      light.dispose()
+      picture.dispose()
       stage.dispose()
     },
   }

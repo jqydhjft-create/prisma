@@ -141,5 +141,21 @@ export function exhaust(parent: T.Group, m: Alloys) {
     base.add(leaf)
     petals.push(leaf)
   }
-  return petals
+  // Keep the local part coordinates intact for the coating shader while
+  // adding a real articulation pivot. Direct meshes are offset by the pivot
+  // in object space, so the final world transform stays unchanged at zero
+  // deflection. Petal hinge groups already carry the pivot in their position.
+  // Put the gimbal at the throat. The upstream heat shield ends here, so the
+  // interface stays closed while the long nozzle section articulates aft.
+  const pivot = 2.116
+  const vector = new T.Group()
+  vector.name = 'Nozzle vector gimbal'
+  vector.position.x = pivot
+  const children = parent.children.slice()
+  parent.add(vector)
+  for (const child of children) {
+    child.position.x -= pivot
+    vector.add(child)
+  }
+  return { petals, vector }
 }
