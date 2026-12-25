@@ -1,8 +1,67 @@
-export const profile = 'https://github.com/jqydhjft-create'
-export const email = '3302688297@qq.com'
-export const source = profile + '/prisma'
+import links from './public-links.json'
+
+export const { profile, email } = links
+export const source = profile + '/prisma/tree/' + links.revision
+export const labSource = (id: Lab['id']) => source + '/src/labs/' + id
+
+export function shareTarget(lab: Lab, url: Location) {
+  if (url.protocol !== 'file:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) return url.href
+  return 'gallery' in lab
+    ? profile + '/prisma/blob/' + links.revision + '/src/labs/' + lab.id + '/README.md'
+    : labSource(lab.id)
+}
 
 export const labs = [
+  {
+    id: 'jet',
+    title: 'VX-07 喷气式发动机',
+    label: 'Hard Surface',
+    category: '三维美术',
+    description:
+      '在试车舱里点火，悬停操控双轴矢量喷口，观察尾焰跟随偏转并从橙红变为蓝白。切换电影光效和棚拍光照，拆开六组部件检查叶片与管线。',
+    tags: ['硬表面建模', '机械动画', 'GLSL', 'Blender'],
+    controls:
+      '拖动旋转，双指或滚轮缩放。点击画布后，按 L 切换电影和棚拍光照，E 拆装，W 切换线框，空格暂停，Home 复位。',
+    problem:
+      '拆开外壳后，管路和转轴要能看出对应关系。整机先沿轴向分成六组，再向上下移开机匣。选择任一模块可以单独旋转查看。',
+    technique:
+      '沿叶高改变扭转角，用截面旋转生成进气唇口。金属拉丝与划痕跟随部件移动。推力联动转子、18 片调节片和体积尾焰。电影模式用深度图控制焰流遮挡，最后合成热扰动与柔和辉光。',
+    check:
+      '选尾喷口，把推力从 0 拉到 100%，再把鼠标移到喷口铰点附近进行双轴偏转，观察喷口张角和焰纹。切到剖视，看气流示意如何穿过各级叶盘。VX-07 是原创概念模型，推力与焰流仅作视觉演示。',
+    note: 'vx-07-breakdown',
+    gallery: [
+      ['jet', '实时渲染 · 试车舱内的整机'],
+      ['jet-nozzle', '实时渲染 · 加力焰流与喷口热变色'],
+      ['jet-parts', 'Blender Cycles · 六组部件分解'],
+      ['jet-studio', 'Blender Cycles · 金属与陶瓷涂层'],
+      ['jet-cut', '实时渲染 · 机匣剖视与气流示意'],
+      ['jet-detail', '实时渲染 · 压气机与上下机匣'],
+    ],
+  },
+  {
+    id: 'island',
+    title: '潮汐岛 · 灯塔引航',
+    label: 'Level Design',
+    category: '三维美术',
+    description: '从码头出发，去渔村取油、启动风车、过桥点灯。在实景与灰盒之间切换，查看地形怎样引导路线。',
+    tags: ['场景美术', '关卡设计', 'Three.js', 'GLSL'],
+    controls:
+      '点场景标记或下方按钮选目的地，也可聚焦画布后按 1、2、3。拖动旋转，双指或滚轮缩放。选择手动后用摇杆或 WASD 行走，靠近地标后点互动按钮或按 E。脚印切换跟随，月亮切换昼夜。',
+    problem:
+      '从低处码头能看见终点，但不能直达。暖色屋顶和台阶把视线引到风车，山谷间的断桥让玩家先看到障碍。渔村和风车可以任选先后，最终在桥头汇合。',
+    technique:
+      '16 个路点共用一张带高度的通行图，生成步道、楼梯和灰盒动线。风车启动后双扇吊桥落下，寻路才允许跨海。手动行走时角色的位置由同一路网约束。海岸距离场控制浅水色带与泡沫，点灯后切换傍晚照明。',
+    check:
+      '先尝试直接登塔，再分别走“渔村优先”和“风车优先”。开启灰盒观察两条坡道和新增的跨海通路，切到跟随镜头检查角色尺度。',
+    note: 'tidewatch-layout',
+    gallery: [
+      ['island', '实时渲染 · 码头与两岛的高差'],
+      ['island-plan', '关卡灰盒 · 步道、台阶与跨海连接'],
+      ['island-dusk', '实时渲染 · 完成引航后的灯光'],
+      ['island-crossing', 'Blender Cycles · 吊桥与两侧地标'],
+      ['island-studio', 'Blender Cycles · 环境布置'],
+    ],
+  },
   {
     id: 'lunar',
     title: '月面探索',

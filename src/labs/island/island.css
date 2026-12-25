@@ -1,0 +1,364 @@
+.isle {
+  isolation: isolate;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  color: #fff;
+  container-type: size;
+  user-select: none;
+  font-size: 14px;
+  background: #0c1d29;
+}
+.isle canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+.isle canvas:active {
+  cursor: grabbing;
+}
+.isle button,
+.isle-top,
+.isle-goal,
+.isle-actions,
+.isle-route,
+.isle-key {
+  display: flex;
+  align-items: center;
+}
+.isle button,
+.isle-goal,
+.isle-actions,
+.isle-bottom,
+.isle-key {
+  white-space: nowrap;
+}
+.isle button {
+  gap: 7px;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 11px;
+  font-size: 13px;
+  border-radius: 10px;
+}
+.isle button[hidden] {
+  display: none;
+}
+.isle-top {
+  position: absolute;
+  inset: 17px 18px auto;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.isle-actions,
+.isle-goal,
+.isle-bottom,
+.isle-key {
+  background: #092636dc;
+  border: 1px solid #f6fffe47;
+  box-shadow: 0 4px 18px #133b5024;
+  backdrop-filter: blur(12px);
+  border-radius: 15px;
+  pointer-events: auto;
+}
+.isle-actions,
+.isle-route {
+  padding: 4px;
+  gap: 2px;
+}
+.isle-goal {
+  gap: 14px;
+  padding: 12px 16px;
+  font-weight: 600;
+}
+.isle-goal span {
+  font-variant-numeric: tabular-nums;
+  color: #a6f6de;
+  font-size: 13px;
+}
+.isle button[aria-pressed='true'],
+.isle button:hover:enabled {
+  background: #ffffff30;
+}
+.isle button:disabled {
+  opacity: 0.72;
+  cursor: default;
+}
+.isle-bottom {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px;
+}
+.isle-bottom [role='status'] {
+  padding: 5px 7px;
+  text-align: center;
+  font-size: 13px;
+}
+.isle-route button {
+  flex: 1;
+  padding: 0 14px;
+  background: #ffffff14;
+}
+.isle-route button[data-done='true'] {
+  background: #126b5c;
+  color: #b3ffe9;
+}
+.isle-route button[data-locked='true'] {
+  color: #c8d8e3;
+}
+.isle-route kbd {
+  font: 11px monospace;
+  display: grid;
+  place-items: center;
+  border: 1px solid #fff5;
+  border-radius: 4px;
+  width: 16px;
+  height: 17px;
+}
+.isle .isle-spot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 31px;
+  height: 31px;
+  min-height: 0;
+  padding: 0;
+  background: #093145db;
+  border-radius: 50%;
+  border: 2px solid white;
+  box-shadow:
+    0 1px 12px #07365066,
+    0 0 0 4px #ffffff4d;
+  font-weight: 800;
+}
+.isle .isle-spot:hover:enabled {
+  background: #285abc;
+}
+.isle .isle-spot[data-done='true'] {
+  background: #04765d;
+}
+.isle-key {
+  position: absolute;
+  top: 78px;
+  left: 18px;
+  font-size: 12px;
+  gap: 8px;
+  padding: 9px 13px;
+}
+.isle-key i {
+  width: 16px;
+  height: 3px;
+  background: #13dbff;
+}
+.isle-key i + i {
+  background: #ff9e32;
+}
+.isle-key strong {
+  font-weight: 500;
+  margin-left: 7px;
+}
+.isle-wait {
+  display: grid;
+  place-content: center;
+  text-align: center;
+  color: white;
+  padding: 22px;
+  background: #0a1a29;
+}
+.isle-wait {
+  position: absolute;
+  inset: 0;
+}
+
+.isle-explore {
+  position: absolute;
+  inset: auto 22px 21px;
+  pointer-events: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.isle-stick,
+.isle-use,
+.isle-help {
+  border: 1px solid #eeffff66;
+  backdrop-filter: blur(10px);
+  background: #0a273be3;
+  box-shadow: 0 3px 17px #10305229;
+}
+.isle-stick,
+.isle .isle-use {
+  cursor: pointer;
+  pointer-events: auto;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 96px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  touch-action: none;
+}
+.isle-stick {
+  background: #0a273b99;
+}
+.isle-stick span {
+  width: 42%;
+  height: 42%;
+  position: absolute;
+  top: calc(29% + var(--stick-y, 0%));
+  left: calc(29% + var(--stick-x, 0%));
+  background: #effcffec;
+  border-radius: 50%;
+  color: #0a4150;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 9px #10305255;
+}
+.isle-help {
+  border-radius: 13px;
+  padding: 10px 17px;
+  text-align: center;
+  text-wrap: balance;
+}
+.isle-help small {
+  font-size: 12px;
+  color: #a5ced9;
+}
+.isle .isle-use {
+  width: 83px;
+  font-size: 14px;
+  font-weight: 600;
+  border: 2px solid #c0ede384;
+  padding: 0;
+}
+.isle .isle-use:enabled {
+  background: #0d786d;
+  border-color: #ebfff9;
+  box-shadow: 0 0 19px #66ffe1a6;
+}
+.isle .isle-use:enabled:hover {
+  background: #119784;
+}
+@container (max-width:530px) {
+  .isle-top {
+    inset: 10px 9px auto;
+  }
+  .isle-goal {
+    font-size: 12px;
+    padding: 9px;
+    gap: 6px;
+  }
+  .isle-goal span {
+    font-size: 11px;
+  }
+  .isle button {
+    min-height: 33px;
+    font-size: 12px;
+    gap: 4px;
+    padding: 0 7px;
+  }
+  .isle-actions {
+    gap: 0;
+    padding: 2px;
+  }
+  .isle-bottom {
+    bottom: 12px;
+  }
+  .isle-route button {
+    padding: 0 8px;
+  }
+  .isle-route kbd {
+    display: none;
+  }
+  .isle-bottom [role='status'] {
+    font-size: 12px;
+  }
+  .isle .isle-spot {
+    width: 26px;
+    height: 26px;
+  }
+  .isle-key {
+    top: 62px;
+    left: 11px;
+  }
+  .isle-explore {
+    inset: auto 13px 16px;
+  }
+  .isle-help {
+    font-size: 12px;
+    padding: 8px;
+  }
+  .isle-help small {
+    display: none;
+  }
+  .isle-stick {
+    width: 82px;
+  }
+  .isle .isle-use {
+    width: 69px;
+    font-size: 13px;
+  }
+  .isle-goal {
+    font-size: 0;
+    gap: 0;
+  }
+  .isle-goal span {
+    font-size: 12px;
+  }
+  .isle-actions button {
+    padding: 0 6px;
+  }
+  .isle-actions button:has(svg.lucide-gamepad-2),
+  .isle-actions button:has(svg.lucide-mouse-pointer-click) {
+    padding: 0 8px;
+  }
+}
+@container (max-width:335px) {
+  .isle-actions button:first-child svg {
+    display: none;
+  }
+  .isle-actions button {
+    padding: 0 6px;
+  }
+  .isle-explore {
+    inset: auto 9px 14px;
+    gap: 6px;
+  }
+  .isle-help {
+    font-size: 11px;
+    padding: 7px;
+  }
+  .isle-stick {
+    width: 72px;
+  }
+}
+@container (max-width:318px) {
+  .isle-goal {
+    font-size: 0;
+    padding: 9px 11px;
+    gap: 0;
+  }
+  .isle-route button {
+    padding: 0 6px;
+  }
+}
+@container (max-height:400px) {
+  .isle-top {
+    inset: 6px 10px auto;
+  }
+  .isle-bottom {
+    bottom: 6px;
+  }
+  .isle-bottom [role='status'] {
+    display: none;
+  }
+  .isle-key {
+    top: 60px;
+  }
+}
