@@ -161,9 +161,12 @@ function light(stage: Stage, night: boolean) {
   renderer.toneMappingExposure = night ? 0.78 : 1.01
   const windowLight = new T.DirectionalLight(night ? 0x91b7ff : 0xfff5eb, night ? 0.75 : 2.1)
   windowLight.position.set(4, 4, 1)
-  const lamp = new T.DirectionalLight(0xffbd81, night ? 2.3 : 1.12)
-  lamp.position.set(-2, 3, -2)
-  scene.add(windowLight, lamp, new T.HemisphereLight(0xfff5ec, 0xab7551, night ? 0.55 : 0.95))
+  scene.add(windowLight, new T.HemisphereLight(0xfff5ec, 0xab7551, night ? 0.55 : 0.95))
+  if (night) {
+    const lamp = new T.DirectionalLight(0xffbd81, 2.3)
+    lamp.position.set(-2, 3, -2)
+    scene.add(lamp)
+  }
 
   // A small local reflection map gives the brushed metals and black plastics
   // broad highlights without shipping a separate HDR texture.

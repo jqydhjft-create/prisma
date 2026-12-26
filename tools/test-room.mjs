@@ -99,6 +99,21 @@ async function checkSteam(page) {
   assert.notDeepEqual(await wisp.boundingBox(), first)
   assert.equal(await steam.evaluate((node) => getComputedStyle(node).pointerEvents), 'none')
 }
+// Sample the diffuser on the uncropped camera plate. Verify the actual baked
+// light, including the single-image path, independently of the UI label.
+async function checkLamp(page, on) {
+  const plate = page.locator('.desk-depth > img:not(.desk-jet)').last()
+  const brightness = await plate.evaluate(async (image) => {
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 1
+    const ctx = canvas.getContext('2d')
+    ctx.drawImage(image, image.naturalWidth * 0.583 - 3, image.naturalHeight * 0.251 - 3, 6, 6, 0, 0, 1, 1)
+    const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data
+    return (r + g + b) / 3
+  })
+  assert(on ? brightness > 185 : brightness < 145, 'Unexpected desk lamp brightness ' + brightness)
+}
 try {
   const page = await create({ viewport: { width: 1280, height: 800 } })
   await page.goto(url)
@@ -118,6 +133,7 @@ try {
   assert.equal(await page.locator('canvas').count(), 0)
   await checkHover(page)
   await checkSteam(page)
+  await checkLamp(page, false)
   await shot(page, 'desk')
   await checkFixedDesk(page)
   await page.setViewportSize({ width: 639, height: 697 })
@@ -232,7 +248,13 @@ try {
   await page.waitForTimeout(600)
   await checkHover(page)
   await checkSteam(page)
+  await checkLamp(page, true)
   await shot(page, 'night')
+  await page.locator('[data-item="lamp"][aria-hidden="true"]').click()
+  await page.locator('.desk:not(.night)').waitFor()
+  await checkLamp(page, false)
+  await item(page, 'lamp').click()
+  await page.locator('.desk.night').waitFor()
   for (const kind of ['books', 'journal']) {
     await item(page, kind).click()
     const content = page.locator('.paper h2')
@@ -265,11 +287,18 @@ try {
   await shot(mobile, 'portrait')
   assert(await mobile.locator('.desk-steam').isHidden())
   console.log(
-    'Mobile',
+    'Mobile (reduced motion)',
     await mobile.evaluate(() =>
       performance.getEntriesByType('resource').map((r) => [r.name.split('/').pop(), r.encodedBodySize]),
     ),
   )
+  await checkLamp(mobile, false)
+  await item(mobile, 'lamp').tap()
+  await mobile.locator('.desk.night').waitFor()
+  await checkLamp(mobile, true)
+  await item(mobile, 'lamp').tap()
+  await mobile.locator('.desk:not(.night)').waitFor()
+  await checkLamp(mobile, false)
   const cam = await item(mobile, 'assembly').boundingBox()
   assert(cam && cam.x > 0 && cam.y > 0 && cam.x + cam.width < 390)
   await item(mobile, 'assembly').tap()
