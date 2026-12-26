@@ -33,7 +33,6 @@ const objects = {
 } as const
 type Key = keyof typeof objects
 const keys = Object.keys(objects) as Key[]
-const wall: Key[] = ['note', 'assembly', 'particles']
 const also = [
   ['lamp', 0.626, 0.496, 0.087, 0.05],
   ['island', 0.519, 0.535, 0.125, 0.041],
@@ -138,6 +137,7 @@ export function Room({ night, setNight, launch }: Props) {
   const [single] = useState(() => limited || reduce.matches)
   const sky = night ? 'night' : 'day'
   const file = (layer: string) => media('room/' + sky + layer + '.webp')
+  const background = file(single ? '' : '-base')
   // Keep the camera shelf and open journal in the same frame, including ultrawide screens.
   const viewWidth = Math.min(w, h * 2.02)
   const width = Math.ceil(Math.max(viewWidth, (h * 4) / 3))
@@ -199,7 +199,7 @@ export function Room({ night, setNight, launch }: Props) {
     const next = night ? 'day' : 'night'
     try {
       await Promise.all(
-        (single ? [''] : ['-room', '-desk', '-jet']).map((part) => {
+        (single ? [''] : ['-base', '-jet']).map((part) => {
           const img = new Image()
           img.src = media('room/' + next + part + '.webp')
           return img.decode()
@@ -287,16 +287,6 @@ export function Room({ night, setNight, launch }: Props) {
       </button>
     )
   }
-  function hits(back: boolean) {
-    return (
-      <>
-        {keys
-          .filter((id) => wall.includes(id) === back)
-          .map((id) => spot(id, objects[id].slice(1) as number[]))}
-        {also.filter(([id]) => wall.includes(id) === back).map(([id, ...box]) => spot(id, box, true))}
-      </>
-    )
-  }
   return (
     <main
       className={'desk' + (focus ? ' zoomed' : '') + (hints ? ' hints' : '') + (night ? ' night' : '')}
@@ -322,14 +312,7 @@ export function Room({ night, setNight, launch }: Props) {
         onPointerMove={move}
       >
         {width < w && (
-          <div
-            className="desk-wings"
-            style={{
-              backgroundImage: (single ? [''] : ['-desk', '-room'])
-                .map((suffix) => 'url("' + file(suffix) + '")')
-                .join(','),
-            }}
-          />
+          <div className="desk-wings" style={{ backgroundImage: 'url("' + background + '")' }} />
         )}
         <div
           className="desk-world"
@@ -341,12 +324,8 @@ export function Room({ night, setNight, launch }: Props) {
               'translate(' + (w / 2 - zoom * cx) + 'px,' + (h / 2 - zoom * cy) + 'px) scale(' + zoom + ')',
           }}
         >
-          <div className="desk-depth back">
-            <img alt="" fetchPriority="high" draggable={false} src={file(single ? '' : '-room')} />
-            {hits(true)}
-          </div>
-          <div className="desk-depth front">
-            {!single && <img alt="" fetchPriority="high" draggable={false} src={file('-desk')} />}
+          <div className="desk-depth">
+            <img alt="" fetchPriority="high" draggable={false} src={background} />
             {!single && (
               <img
                 className="desk-jet"
@@ -364,7 +343,8 @@ export function Room({ night, setNight, launch }: Props) {
             )}
             {!limited && <Display w={width} h={height} paused={!!focus || menu} />}
             <Steam />
-            {hits(false)}
+            {keys.map((id) => spot(id, objects[id].slice(1) as number[]))}
+            {also.map(([id, ...box]) => spot(id, box, true))}
           </div>
         </div>
       </div>

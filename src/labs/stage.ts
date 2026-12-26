@@ -136,7 +136,11 @@ export function setup(canvas: HTMLCanvasElement, fail: () => void, fullQuality =
     active = true,
     previous = 0,
     lost = false
-  let draw: ((dt: number) => boolean | void) | undefined
+  // A continuous animation can request a slower cadence. Explicit input
+  // invalidates the deadline so the next refresh is always available.
+  let draw: ((dt: number) => boolean | void | '60fps') | undefined
+  const interval = 1000 / 60
+  let nextDraw = 0
   let drawing = false
   function visible() {
     return active && !lost && !signal.aborted && !document.hidden
@@ -144,14 +148,25 @@ export function setup(canvas: HTMLCanvasElement, fail: () => void, fullQuality =
   function tick(now: number) {
     frame = 0
     if (!visible() || !draw) return
+    if (now + 0.5 < nextDraw) {
+      frame = requestAnimationFrame(tick)
+      return
+    }
     const dt = previous ? Math.min((now - previous) / 1000, software ? 0.12 : 0.065) : 0
     previous = now
     drawing = true
     const playing = draw(dt)
     drawing = false
+    // Carry the fractional interval on displays such as 144 Hz. Skip missed
+    // deadlines after a stall, and keep dt measured between actual renders.
+    if (playing === '60fps') {
+      if (!nextDraw || now >= nextDraw + interval) nextDraw = now
+      nextDraw += interval
+    } else nextDraw = 0
     if (playing !== false && visible()) frame = requestAnimationFrame(tick)
   }
   function restart() {
+    nextDraw = 0
     if (draw && !drawing && !frame && visible()) {
       previous = 0
       frame = requestAnimationFrame(tick)

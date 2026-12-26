@@ -72,25 +72,25 @@ async function checkHover(page, focus = false) {
 }
 async function checkFixedDesk(page) {
   const { width, height } = page.viewportSize()
-  const front = page.locator('.desk-depth.front')
-  const back = page.locator('.desk-depth.back')
-  const before = await Promise.all([front.boundingBox(), back.boundingBox()])
+  const backdrop = page.locator('.desk-depth > img:not(.desk-jet)')
+  assert.equal(await backdrop.count(), 1)
+  const before = await backdrop.boundingBox()
   const screen = await item(page, 'island').boundingBox()
   await page.mouse.move(screen.x + screen.width / 2, screen.y + screen.height / 2)
   await page.mouse.down()
   await page.mouse.move(width * .78, height * .83, { steps: 8 })
   await page.waitForTimeout(620)
-  assert.deepEqual(await Promise.all([front.boundingBox(), back.boundingBox()]), before)
+  assert.deepEqual(await backdrop.boundingBox(), before)
   await page.mouse.up()
   assert.equal(await page.locator('.desk.zoomed').count(), 0)
   await page.mouse.move(width * .07, height * .12)
   await page.waitForTimeout(620)
-  assert.deepEqual(await Promise.all([front.boundingBox(), back.boundingBox()]), before)
+  assert.deepEqual(await backdrop.boundingBox(), before)
 }
 async function checkSteam(page) {
   const steam = page.locator('.desk-steam')
   const rim = await steam.boundingBox()
-  const desk = await page.locator('.desk-depth.front').boundingBox()
+  const desk = await page.locator('.desk-depth').boundingBox()
   assert(rim && Math.abs(rim.x + rim.width / 2 - desk.x - desk.width * 0.4177) < 1)
   assert(Math.abs(rim.y + rim.height - desk.y - desk.height * 0.5241) < 1)
   const wisp = steam.locator('svg').first()
@@ -129,7 +129,11 @@ try {
     resources.reduce((sum, r) => sum + r[1], 0),
   )
   assert(resources.reduce((sum, r) => sum + r[1], 0) < 1000000, 'Keep compressed home assets under 1 MB')
-  assert(!resources.some(([name]) => /three|\.glb|^night|exhibit-|^aster-|^jet-|^vr-/.test(name)))
+  assert(!resources.some(([name]) => /three|\.glb|\.bin|^night|exhibit-|^aster-|^jet-|^vr-/.test(name)))
+  if (!offline) {
+    assert.equal(resources.filter(([name]) => name === 'day-base.webp').length, 1)
+    assert(!resources.some(([name]) => /day-(room|desk)\.webp/.test(name)))
+  }
   assert.equal(await page.locator('canvas').count(), 0)
   await checkHover(page)
   await checkSteam(page)
@@ -161,7 +165,7 @@ try {
   await camera.hover()
   await page.waitForTimeout(600)
   await shot(page, 'camera')
-  const wall = await page.locator('.desk-depth.back').boundingBox()
+  const wall = await page.locator('.desk-depth').boundingBox()
   await page.mouse.click(wall.x + 0.645 * wall.width, wall.y + 0.155 * wall.height)
   assert.equal(await page.locator('.desk.zoomed').count(), 0)
   await camera.click()
@@ -215,7 +219,17 @@ try {
     const controls = page.locator('.ex-controls button')
     await controls.first().click()
     assert.equal(await controls.first().getAttribute('aria-pressed'), 'true')
-    if (key === 'jet') await controls.nth(1).click()
+    if (key === 'jet') {
+      const rate = await canvas.evaluate(async (el) => {
+        const start = performance.now()
+        const initial = Number(el.dataset.frames)
+        await new Promise((resolve) => setTimeout(resolve, 650))
+        return ((Number(el.dataset.frames) - initial) * 1000) / (performance.now() - start)
+      })
+      console.log('Running jet', rate.toFixed(1), 'draws/s')
+      assert(rate > 0 && rate <= 65, 'Running jet should draw at most about 60 times per second')
+      await controls.nth(1).click()
+    }
     await page.waitForTimeout(1100)
     await shot(page, key + '-active')
     if (key === 'jet') {

@@ -9,7 +9,7 @@ export type Finish = T.MeshStandardMaterial
 
 // Each engine owns its materials. The desk preview can reduce radial
 // subdivisions without affecting the full-size lab or the Blender export.
-export function alloys(compact = false) {
+export function alloys(compact = false, radialHarness = false) {
   // A thin clear coat gives painted shells and polished machined edges a
   // second, tighter highlight. The base metal response remains in the
   // standard PBR layer, so the finish still reads correctly when the model
@@ -31,6 +31,7 @@ export function alloys(compact = false) {
       side: T.DoubleSide,
     })
     if (compact) finish.userData.compact = true
+    if (radialHarness) finish.userData.radialHarness = true
     finish.name = name
     return finish
   }
@@ -153,23 +154,26 @@ export class Mill {
       segments = Math.max(5, Math.ceil(segments * 0.56))
       sides = Math.min(sides, 7)
     }
+    // For the desk bake, align each harness to its own radial plane before
+    // sweeping. Rotated copies then share the same tube and collar profiles.
+    const angle = m.userData.radialHarness ? points[0][2] : 0
     const path = new T.CatmullRomCurve3(
-      points.map((point) => polar(...point)),
+      points.map(([x, r, a]) => polar(x, r, a - angle)),
       false,
       'centripetal',
     )
-    this.add(m, new T.TubeGeometry(path, segments, size, sides, false))
-    return path
+    const tube = new T.TubeGeometry(path, segments, size, sides, false)
+    this.add(m, angle ? tube.rotateX(angle) : tube)
+    return { path, angle }
   }
-  collar(m: Finish, path: T.Curve<T.Vector3>, t: number, r: number, length: number, sides = 12) {
+  collar(m: Finish, line: ReturnType<Mill['tube']>, t: number, r: number, length: number, sides = 12) {
+    const { path, angle } = line
     if (m.userData.compact) sides = Math.min(sides, 7)
     const rot = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), path.getTangentAt(t))
-    this.add(
-      m,
-      new T.CylinderGeometry(r, r, length, sides)
-        .applyQuaternion(rot)
-        .translate(...path.getPointAt(t).toArray()),
-    )
+    const collar = new T.CylinderGeometry(r, r, length, sides)
+      .applyQuaternion(rot)
+      .translate(...path.getPointAt(t).toArray())
+    this.add(m, angle ? collar.rotateX(angle) : collar)
   }
   finish(parent: T.Object3D, name: string) {
     for (const [material, parts] of this.batches) {

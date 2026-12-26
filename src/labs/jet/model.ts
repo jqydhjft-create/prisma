@@ -14,10 +14,12 @@ export const sections = [
   { name: '喷口', x: 2.889, shift: 3.351 },
 ]
 
-export function turbofan(compact = false) {
+// The desk can supply pre-batched local geometry. Keep the same pivots,
+// exhaust and pose code for the studio, desktop and compact models.
+export function turbofan(compact = false, desk?: { bodies?: Map<string, T.Mesh> }) {
   const model = new T.Group()
   model.name = 'VX-07'
-  const m = alloys(compact)
+  const m = alloys(compact, !!desk)
   const groups = [
     '01 Inlet cowling',
     '02 Fan',
@@ -26,23 +28,28 @@ export function turbofan(compact = false) {
     '05 Turbine',
     '06 Exhaust',
   ].map((name) => assembly(model, name))
-  inlet(groups[0], m)
   const fan = assembly(groups[1], 'Fan rotor')
-  fanModule(fan, m)
   const stator = assembly(groups[2], 'Stator')
-  statorModule(stator, m)
   const compressor = assembly(groups[2], 'Compressor rotor')
-  shaftModule(compressor, m)
-  const casings = ['Upper half', 'Lower half'].map((name, i) => {
-    const c = assembly(groups[2], name)
-    compressorCase(c, m, !i)
-    return c
-  })
-  burner(groups[3], m)
+  const casings = ['Upper half', 'Lower half'].map((name) => assembly(groups[2], name))
   const turbine = assembly(groups[4], 'Turbine rotor')
-  shaftModule(turbine, m, true)
   const shield = assembly(groups[4], 'Exhaust casing')
-  hotCase(shield, m)
+  if (desk?.bodies) {
+    for (const parent of [groups[0], fan, stator, compressor, ...casings, groups[3], turbine, shield]) {
+      const body = desk.bodies.get(parent.name)
+      if (!body) throw new Error('Missing VX-07 assembly ' + parent.name)
+      parent.add(body)
+    }
+  } else {
+    inlet(groups[0], m)
+    fanModule(fan, m)
+    statorModule(stator, m)
+    shaftModule(compressor, m)
+    casings.forEach((shell, i) => compressorCase(shell, m, !i))
+    burner(groups[3], m)
+    shaftModule(turbine, m, true)
+    hotCase(shield, m)
+  }
   const { petals, vector, drive, exhaustAxis, exitCenter } = exhaust(groups[5], m)
   const materialList = Object.values(m)
   m.hot.emissive.set(0xff5811)

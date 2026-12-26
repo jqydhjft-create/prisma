@@ -2,6 +2,8 @@ import { media } from '@/data/media'
 import * as T from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { orbit, setup } from '../labs/stage'
+import compactJet from './jet-compact.bin?url'
+import fullJet from './jet-full.bin?url'
 import layout from './layout.json'
 
 type ExhibitKey = keyof typeof layout.focus
@@ -14,65 +16,26 @@ interface Model {
 const minAspect = { aster: 0.66, jet: 1.28, vr: 1.16 }
 const inert: ExhibitControls = { set() {} }
 
-// Preserve each moving assembly and the emissive liner. Bake the remaining
-// finishes into two tiny palette textures so each assembly draws in one call.
-async function batchEngine(engine: ReturnType<typeof import('../labs/jet/model').turbofan>) {
-  const { mergeGeometries } = await import('three/addons/utils/BufferGeometryUtils.js')
-  const finishes = Object.values(engine.finishes)
-  const palette = (pixels: number[]) => {
-    const map = new T.DataTexture(new Uint8Array(pixels), finishes.length, 1)
-    map.needsUpdate = true
-    return map
+async function preparedJet(compact: boolean, signal: AbortSignal) {
+  if (typeof DecompressionStream === 'undefined') return
+  if (import.meta.env.MODE !== 'offline') {
+    // A small exhibit chunk is loaded alongside Three.js. On a slow link
+    // building locally is quicker than waiting for another 98–200 KB.
+    const { connection } = navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string }
+    }
+    const [chunk] = performance.getEntriesByName(import.meta.url, 'resource')
+    const slow = connection?.effectiveType && connection.effectiveType !== '4g'
+    if (connection?.saveData || slow || chunk?.duration > 100) return
   }
-  const albedo = palette(
-    finishes.flatMap((m) => {
-      const rgb = m.color.getHex()
-      return [rgb >> 16, (rgb >> 8) & 255, rgb & 255, 255]
-    }),
-  )
-  albedo.colorSpace = T.SRGBColorSpace
-  const surface = palette(
-    finishes.flatMap((m) => [m.clearcoat, m.roughness, m.metalness, 1].map((v) => Math.round(v * 255))),
-  )
-  const coat = new T.MeshPhysicalMaterial({
-    map: albedo,
-    side: T.DoubleSide,
-    clearcoat: 1,
-    clearcoatRoughness: 0.18,
-    metalness: 1,
-    roughness: 1,
-    metalnessMap: surface,
-    roughnessMap: surface,
-    clearcoatMap: surface,
-  })
-  const bodies = new Map<T.Object3D, T.Mesh<T.BufferGeometry, T.MeshPhysicalMaterial>[]>()
-  engine.model.traverseVisible((node) => {
-    if (
-      !(node instanceof T.Mesh) ||
-      node instanceof T.InstancedMesh ||
-      !node.parent ||
-      node.material === engine.finishes.hot ||
-      !finishes.includes(node.material)
-    )
-      return
-    const parts = bodies.get(node.parent) ?? []
-    parts.push(node)
-    bodies.set(node.parent, parts)
-  })
-  bodies.forEach((parts, parent) => {
-    const geometries = parts.map((node) => {
-      node.updateMatrix()
-      const g = node.geometry.applyMatrix4(node.matrix)
-      const index = finishes.indexOf(node.material)
-      const u = Math.round((255 * (index + 0.5)) / finishes.length)
-      const uv = new Uint8Array(2 * g.attributes.position.count).fill(u)
-      g.setAttribute('uv', new T.BufferAttribute(uv, 2, true))
-      return g
-    })
-    parent.remove(...parts)
-    parent.add(new T.Mesh(mergeGeometries(geometries), coat))
-    geometries.forEach((g) => g.dispose())
-  })
+  try {
+    const response = await fetch(compact ? compactJet : fullJet, { signal })
+    if (!response.ok || !response.body) return
+    return await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+  } catch {
+    // The procedural model is also available if the optional asset is missing.
+    signal.throwIfAborted()
+  }
 }
 
 async function load(key: ExhibitKey, signal: AbortSignal, compact: boolean): Promise<Model> {
@@ -123,14 +86,17 @@ async function load(key: ExhibitKey, signal: AbortSignal, compact: boolean): Pro
     }
   }
 
-  const [{ turbofan }, { instancePetals }] = await Promise.all([
+  const [{ turbofan }, { instancePetals }, { batchEngine, readBodies }, data] = await Promise.all([
     import('../labs/jet/model'),
     import('../labs/jet/rig'),
+    import('./jetBatches'),
+    preparedJet(compact, signal),
   ])
   signal.throwIfAborted()
-  const engine = turbofan(compact)
+  const coat = new T.MeshPhysicalMaterial()
+  const engine = turbofan(compact, { bodies: data && readBodies(data, coat) })
   const sync = instancePetals(engine)
-  await batchEngine(engine)
+  batchEngine(engine, coat)
   let px = NaN,
     py = NaN,
     previousPower = NaN,
@@ -283,7 +249,12 @@ export async function mountExhibit(
       stage.software ||
       matchMedia('(pointer: coarse)').matches ||
       Math.min(canvas.clientWidth, canvas.clientHeight) < 550
-    const model = await load(key, signal, compact)
+    // Set up reflections while the model downloads, leaving the geometry
+    // decode and first frame to separate tasks.
+    const [model] = await Promise.all([
+      load(key, signal, compact),
+      Promise.resolve().then(() => light(stage, night)),
+    ])
     if (signal.aborted || stage.signal.aborted) return inert
     const { scene, renderer, camera, invalidate, motion, software } = stage
     const params = layout.focus[key]
@@ -300,7 +271,6 @@ export async function mountExhibit(
     scene.add(support)
     if (key !== 'jet') scene.add(contact(key))
     const projectJet = shadow && jetProjection(canvas, shadow, camera)
-    light(stage, night)
 
     const view = { yaw: 0, pitch: 0, zoom: 1 }
     const cursor = new T.Vector2()
@@ -398,14 +368,14 @@ export async function mountExhibit(
       canvas.dataset.triangles = String(renderer.info.render.triangles)
       canvas.dataset.frames = String(++frames)
       if (frames === 1) ready()
+      if (key === 'jet' && active && !exploded && !reduced) return '60fps'
       return (
         yaw !== -view.yaw ||
         pitch !== view.pitch ||
         x !== cursor.x ||
         y !== cursor.y ||
         split !== +exploded ||
-        power !== +active ||
-        (key === 'jet' && active && !exploded && !reduced)
+        power !== +active
       )
     })
     return {
