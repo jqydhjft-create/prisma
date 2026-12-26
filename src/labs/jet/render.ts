@@ -20,11 +20,8 @@ export function jetRenderer(
   const surfaces = software ? null : coatings(engine.finishes)
   const post =
     !software && renderer.extensions.has('EXT_color_buffer_float') ? cinema(renderer, camera, compact) : null
-  const exhaust = afterburner(scene, camera, compact, software, post?.depth)
+  const exhaust = afterburner(scene, camera, engine, compact, software, post?.depth)
   return {
-    vector(horizontal: number, vertical: number) {
-      exhaust.vector(horizontal, vertical)
-    },
     draw(time: number, power: number, lit: number, film = true, wire = false) {
       const hdr = film && !wire && post !== null
       lights.set(film && !wire, time)

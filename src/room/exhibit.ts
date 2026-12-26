@@ -140,8 +140,7 @@ async function load(key: ExhibitKey, signal: AbortSignal, compact: boolean): Pro
     pose(x, y, power, split, dt) {
       const lit = power * (1 - T.MathUtils.smoothstep(split, 0, 0.2))
       if (px !== x || py !== y || previousPower !== lit || previousSplit !== split) {
-        engine.aim(x, y, true)
-        engine.pose(split, lit, y, x)
+        engine.pose(split, lit, x, y)
         sync()
         // These stages sit entirely inside the closed case.
         engine.compressor.visible = engine.turbine.visible = split > 0

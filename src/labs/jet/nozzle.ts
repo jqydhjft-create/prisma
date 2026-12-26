@@ -43,20 +43,29 @@ export function hotCase(parent: T.Group, m: Alloys) {
 
 export function exhaust(parent: T.Group, m: Alloys) {
   const b = new Mill()
+  // A fixed, stepped carrier covers the roots without following the steering
+  // motion. The last lip sits outside the full sweep of the petals.
+  const hingeX = 2.465
+  const hingeRadius = 1
+  const seatX = 2.602
+  const seatRadius = 1.195
   b.turn(m.dark, [
     [2.116, 0.853],
-    [2.117, 1.014],
-    [2.276, 1.006],
-    [2.6, 0.92],
-    [2.696, 0.857],
-    [2.621, 0.843],
+    [2.117, 1.047],
+    [2.276, 1.072],
+    [2.427, 1.058],
+    [2.435, 0.9],
+    [2.57, 0.83],
+    [2.57, 0.804],
     [2.15, 0.84],
     [2.116, 0.853],
   ])
-  b.ring(m.bronze, 2.169, 1.074, 0.058, 0.105)
-  b.ring(m.carbon, 2.283, 1.062, 0.157, 0.11)
-  b.ring(m.bright, 2.37, 1.081, 0.055, 0.061)
-  b.ring(m.bronze, 2.504, 0.985, 0.184, 0.139)
+  b.ring(m.bronze, 2.169, 1.109, 0.058, 0.105)
+  b.ring(m.carbon, 2.283, 1.118, 0.157, 0.11)
+  b.ring(m.bright, 2.37, 1.143, 0.055, 0.091)
+  b.ring(m.dark, 2.487, 1.171, 0.193, 0.126, 0.009)
+  b.ring(m.bronze, 2.421, 1.182, 0.027, 0.072, 0.005)
+  b.ring(m.bright, 2.577, 1.166, 0.021, 0.049, 0.004)
   b.ring(m.black, 2.227, 0.855, 0.048, 0.601)
   for (const r of [0.342, 0.589, 0.794]) {
     b.ring(m.hot, 2.324, r, 0.081, 0.052)
@@ -74,12 +83,12 @@ export function exhaust(parent: T.Group, m: Alloys) {
   for (let i = 0; i < count; i++) {
     const a = (i * tau) / count
     b.box(m.bronze, 2.329, 0.578, a, 0.088, 0.042, 0.586)
-    b.bolt(m.brass, 2.319, 1.064, a, 0.029, 0.04)
-    b.box(m.dark, 2.459, 1.044, a, 0.218, 0.185, 0.124, 0.019)
-    b.box(m.satin, 2.495, 1.104, a, 0.212, 0.132, 0.042, 0.015)
-    b.box(m.black, 2.484, 1.129, a, 0.136, 0.035, 0.011)
-    b.bolt(m.satin, 2.396, 1.03, a + 0.119, 0.028, 0.028, true)
-    b.bolt(m.satin, 2.396, 1.03, a - 0.119, 0.028, 0.028, true)
+    b.bolt(m.brass, 2.319, 1.122, a, 0.029, 0.04)
+    b.box(m.dark, 2.459, 1.114, a, 0.218, 0.185, 0.124, 0.019)
+    b.box(m.satin, 2.488, 1.17, a, 0.234, 0.132, 0.042, 0.015)
+    b.box(m.black, 2.464, 1.195, a, 0.136, 0.035, 0.011)
+    b.bolt(m.satin, 2.396, 1.096, a + 0.119, 0.028, 0.028, true)
+    b.bolt(m.satin, 2.396, 1.096, a - 0.119, 0.028, 0.028, true)
   }
   b.finish(parent, 'Igniter and actuator ring')
 
@@ -95,386 +104,126 @@ export function exhaust(parent: T.Group, m: Alloys) {
     b.add(m[finish as keyof Alloys], geometry)
   }
   b.finish(prototype, 'Feather')
+  // All 18 pivot brackets stay on the same bearing race, even when the
+  // nozzle is detached from the other modules in the exploded view.
+  const vector = assembly(parent, 'Nozzle hinge ring')
+  vector.position.x = hingeX
   const petals: T.Group[] = []
-  for (let i = 0; i < count; i++) {
-    const base = assembly(parent, 'Hinge ' + String(i + 1).padStart(2, '0'))
-    base.rotation.x = (i * tau) / count
-    base.position.x = 2.465
+  const saddleX = 0.645
+  const saddleZ = -0.043
+  const xAxis = new T.Vector3(1, 0, 0)
+  const yAxis = new T.Vector3(0, 1, 0)
+  const links = Array.from({ length: count }, (_, i) => {
+    const angle = (i * tau) / count
+    const id = String(i + 1).padStart(2, '0')
+    const base = assembly(vector, 'Hinge ' + id)
+    base.rotation.x = angle
     const leaf = prototype.clone()
-    leaf.name = 'Nozzle petal ' + String(i + 1).padStart(2, '0')
-    leaf.position.z = 1
+    leaf.name = 'Nozzle petal ' + id
+    leaf.position.z = hingeRadius
     base.add(leaf)
     petals.push(leaf)
-  }
-  // Keep the local part coordinates intact for the coating shader while
-  // adding a real articulation pivot. Direct meshes are offset by the pivot
-  // in object space, so the final world transform stays unchanged at zero
-  // deflection. Petal hinge groups already carry the pivot in their position.
-  // Put the gimbal at the throat. The upstream heat shield ends here, so the
-  // interface stays closed while the long nozzle section articulates aft.
-  const pivot = 2.116
-  const vector = new T.Group()
-  vector.name = 'Nozzle vector gimbal'
-  vector.position.x = pivot
-  const children = parent.children.slice()
-  parent.add(vector)
-  for (const child of children) {
-    child.position.x -= pivot
-    vector.add(child)
-  }
+    const target = assembly(leaf, 'Blade actuator target ' + id)
+    target.position.set(saddleX, 0, saddleZ)
+    return {
+      leaf,
+      target,
+      fixed: polar(seatX, seatRadius, angle),
+      hinge: polar(hingeX, hingeRadius, angle),
+      rotation: base.quaternion,
+      cos: Math.cos(angle),
+      sin: Math.sin(angle),
+    }
+  })
 
-  // Four hydraulic actuators bridge the fixed engine frame and the vectoring
-  // nozzle. Their barrels stay mounted to the aft casing while the polished
-  // piston rods follow the gimbal's moving hardpoints.
-  const mounts = new Mill()
-  const hardpoints = [0, 1, 2, 3].map((i) => (i * tau) / 4)
-  for (const angle of hardpoints) {
-    mounts.box(m.carbon, 2.105, 1.16, angle, 0.2, 0.16, 0.13, 0.025)
-    mounts.box(m.dark, 2.112, 1.18, angle, 0.14, 0.11, 0.12, 0.018)
-    mounts.bolt(m.bright, 2.101, 1.163, angle, 0.045, 0.056)
+  function instances(name: string, geometry: T.BufferGeometry, finish: T.Material, n = count) {
+    const mesh = new T.InstancedMesh(geometry, finish, n)
+    mesh.name = 'Blade hydraulic ' + name
+    mesh.castShadow = mesh.receiveShadow = true
+    parent.add(mesh)
+    return mesh
   }
-  mounts.finish(parent, 'Vector actuator fixed hardpoints')
+  const barrels = instances('pressure barrels', new T.CylinderGeometry(1, 1, 1, 16), m.dark)
+  const rods = instances('piston rods', new T.CylinderGeometry(1, 1, 1, 12), m.bright)
+  const joints = instances('spherical joints', new T.SphereGeometry(1, 12, 8), m.satin, count * 2)
+  const clevises = instances('clevises', new T.BoxGeometry(0.091, 0.097, 0.077), m.carbon, count * 2)
+  const pins = instances('pivot pins', new T.CylinderGeometry(0.02, 0.02, 0.176, 12), m.bright, count * 2)
+  const batches = [barrels, rods, joints, clevises, pins]
+  const matrix = new T.Matrix4()
+  const scale = new T.Vector3()
+  const pos = new T.Vector3()
+  const axis = new T.Vector3()
+  const rotation = new T.Quaternion()
+  const leafRotation = new T.Quaternion()
+  const moving = new T.Vector3()
+  const unit = new T.Vector3(1, 1, 1)
 
-  // Seat each of the four larger actuators between two neighbouring leaf hinges.
-  const gapAngle = (angle: number) => (Math.floor((angle / tau) * count) + 0.5) * tau / count
-  const movingMounts = new Mill()
-  for (const angle of hardpoints) {
-    const x = 2.66 - pivot
-    const a = gapAngle(angle)
-    movingMounts.box(m.dark, x - 0.044, 1.037, a, 0.16, 0.103, 0.211, 0.014)
-    movingMounts.box(m.carbon, x, 1.13, a, 0.17, 0.15, 0.13, 0.024)
-    movingMounts.box(m.satin, x + 0.025, 1.15, a, 0.08, 0.11, 0.14, 0.018)
-    movingMounts.bolt(m.bright, x + 0.04, 1.16, a, 0.041, 0.05)
+  function bearing(i: number, point: T.Vector3, orientation: T.Quaternion, radius: number) {
+    joints.setMatrixAt(i, matrix.compose(point, orientation, scale.setScalar(radius)))
+    matrix.compose(point, orientation, unit)
+    clevises.setMatrixAt(i, matrix)
+    pins.setMatrixAt(i, matrix)
   }
-  movingMounts.finish(vector, 'Vector actuator moving clevises')
+  links.forEach(({ fixed, rotation }, i) => bearing(i, fixed, rotation, 0.05))
 
-  const actuatorAxis = new T.Vector3(0, 1, 0)
-  const mainActuatorCount = hardpoints.length
-  const mainBarrels = new T.InstancedMesh(
-    new T.CylinderGeometry(1, 1, 1, 20),
-    m.dark,
-    mainActuatorCount,
-  )
-  mainBarrels.name = 'Hydraulic pressure barrels'
-  const mainShoulders = new T.InstancedMesh(
-    new T.CylinderGeometry(1, 1, 1, 20),
-    m.satin,
-    mainActuatorCount,
-  )
-  mainShoulders.name = 'Hydraulic barrel shoulders'
-  const mainGlands = new T.InstancedMesh(
-    new T.CylinderGeometry(1, 1, 1, 20),
-    m.bright,
-    mainActuatorCount,
-  )
-  mainGlands.name = 'Hydraulic rod glands'
-  const mainRibs = new T.InstancedMesh(
-    new T.TorusGeometry(1, 0.09, 7, 24).rotateX(Math.PI / 2),
-    m.black,
-    mainActuatorCount * 3,
-  )
-  mainRibs.name = 'Hydraulic barrel ribs'
-  const mainRods = new T.InstancedMesh(
-    new T.CylinderGeometry(1, 1, 1, 16),
-    m.bright,
-    mainActuatorCount,
-  )
-  mainRods.name = 'Chrome piston rod'
-  const mainSeals = new T.InstancedMesh(
-    new T.CylinderGeometry(1, 1, 1, 18),
-    m.black,
-    mainActuatorCount,
-  )
-  mainSeals.name = 'Hydraulic piston seals'
-  const mainEyes = new T.InstancedMesh(
-    new T.CylinderGeometry(1, 1, 1, 16),
-    m.satin,
-    mainActuatorCount,
-  )
-  mainEyes.name = 'Hydraulic rod eyes'
-  const mainHoses = new T.InstancedMesh(
-    new T.CylinderGeometry(1, 1, 1, 10),
-    m.black,
-    mainActuatorCount,
-  )
-  mainHoses.name = 'Flexible hydraulic lines'
-  const mainFerrules = new T.InstancedMesh(
-    new T.CylinderGeometry(1, 1, 1, 12),
-    m.brass,
-    mainActuatorCount * 2,
-  )
-  mainFerrules.name = 'Hydraulic line ferrules'
-  const mainJoints = new T.InstancedMesh(
-    new T.SphereGeometry(1, 16, 12),
-    m.dark,
-    mainActuatorCount * 2,
-  )
-  mainJoints.name = 'Spherical bearing'
-  for (const batch of [
-    mainBarrels,
-    mainShoulders,
-    mainGlands,
-    mainRibs,
-    mainRods,
-    mainSeals,
-    mainEyes,
-    mainHoses,
-    mainFerrules,
-    mainJoints,
-  ]) {
-    batch.castShadow = batch.receiveShadow = true
-    parent.add(batch)
-  }
+  // The fixed eye, hinge and saddle form a triangle in each leaf's radial
+  // plane. Command the pin-to-pin distance, then solve for the leaf angle.
+  const dx = seatX - hingeX
+  const dz = seatRadius - hingeRadius
+  const sum = dx * dx + dz * dz + saddleX * saddleX + saddleZ * saddleZ
+  const product = 2 * Math.hypot(dx, dz) * Math.hypot(saddleX, saddleZ)
+  const offset = Math.atan2(dz, dx) - Math.atan2(saddleZ, saddleX)
+  const barrelLength = 0.314
+  const overlap = 0.023
+  const lipSpan = 1.069
+  const exitCenter = new T.Vector3()
+  const exhaustAxis = xAxis.clone()
+  let previousPower = NaN,
+    previousX = NaN,
+    previousY = NaN
+  function drive(power: number, x: number, y: number) {
+    if (power === previousPower && x === previousX && y === previousY) return
+    previousPower = power
+    previousX = x
+    previousY = y
+    // Common travel adjusts aperture. Differential travel tilts the exit
+    // in two axes. Limit diagonal commands to the same circular envelope.
+    const neutral = 0.102 - 0.129 * power
+    const common = Math.sqrt(sum - product * Math.cos(offset + neutral))
+    const stroke = 0.029 / Math.max(1, Math.hypot(x, y))
+    let up = 0,
+      side = 0
+    links.forEach((link, i) => {
+      const { fixed, leaf, target, hinge, cos, sin } = link
+      const length = common + stroke * (x * cos + y * sin)
+      const angle = Math.acos(T.MathUtils.clamp((sum - length * length) / product, -1, 1)) - offset
+      leaf.rotation.y = angle
+      leafRotation.multiplyQuaternions(link.rotation, leaf.quaternion)
+      moving.copy(target.position).applyQuaternion(leafRotation).add(hinge)
+      bearing(i + count, moving, leafRotation, 0.046)
 
-  const mainFixed = hardpoints.map((angle) => ({
-    angle,
-    fixed: polar(2.105, 1.16, angle),
-    moving: polar(2.66 - pivot, 1.13, gapAngle(angle)),
-    tangent: new T.Vector3(0, -Math.cos(angle), -Math.sin(angle)).multiplyScalar(0.078),
-  }))
-  const mainTempMatrix = new T.Matrix4()
-  const mainTempQuaternion = new T.Quaternion()
-  const mainTempPosition = new T.Vector3()
-  const mainTempDirection = new T.Vector3()
-  const mainTempScale = new T.Vector3()
-  const parentWorldInverse = new T.Matrix4()
-  const prepareActuatorMatrices = () => {
-    parent.updateWorldMatrix(true, false)
-    vector.updateWorldMatrix(true, true)
-    parentWorldInverse.copy(parent.matrixWorld).invert()
-  }
+      // Work entirely in the exhaust module's local frame. The barrel is
+      // rigid and only the exposed length of the chrome rod changes.
+      axis.subVectors(moving, fixed).normalize()
+      rotation.setFromUnitVectors(yAxis, axis)
+      pos.copy(fixed).addScaledVector(axis, barrelLength / 2)
+      barrels.setMatrixAt(i, matrix.compose(pos, rotation, scale.set(0.034, barrelLength, 0.034)))
+      const exposed = length - barrelLength + overlap
+      pos.copy(moving).addScaledVector(axis, -exposed / 2)
+      rods.setMatrixAt(i, matrix.compose(pos, rotation, scale.set(0.019, exposed, 0.019)))
 
-  function setMainCylinder(
-    mesh: T.InstancedMesh,
-    index: number,
-    from: T.Vector3,
-    to: T.Vector3,
-    radius: number,
-    length?: number,
-  ) {
-    mainTempDirection.copy(to).sub(from)
-    const segmentLength = length ?? mainTempDirection.length()
-    mainTempPosition.copy(from).add(to).multiplyScalar(0.5)
-    mainTempQuaternion.setFromUnitVectors(actuatorAxis, mainTempDirection.normalize())
-    mainTempScale.set(radius, segmentLength, radius)
-    mainTempMatrix.compose(mainTempPosition, mainTempQuaternion, mainTempScale)
-    mesh.setMatrixAt(index, mainTempMatrix)
-  }
-
-  function setMainRib(index: number, position: T.Vector3, orientation: T.Quaternion) {
-    mainTempMatrix.compose(position, orientation, mainTempScale.setScalar(0.066))
-    mainRibs.setMatrixAt(index, mainTempMatrix)
-  }
-
-  function setMainJoint(index: number, position: T.Vector3) {
-    mainTempMatrix.compose(position, new T.Quaternion(), mainTempScale.setScalar(0.054))
-    mainJoints.setMatrixAt(index, mainTempMatrix)
-  }
-
-  const updateHydraulics = (prepared = false) => {
-    if (!prepared) prepareActuatorMatrices()
-    mainFixed.forEach(({ fixed, moving, tangent }, i) => {
-      const transformed = moving.clone().applyMatrix4(vector.matrixWorld).applyMatrix4(parentWorldInverse)
-      const transition = fixed.clone().lerp(transformed, 0.66)
-      const barrelAxis = transition.clone().sub(fixed).normalize()
-      const rodAxis = transformed.clone().sub(transition).normalize()
-      setMainCylinder(mainBarrels, i, fixed, transition, 0.064)
-      setMainCylinder(mainShoulders, i, transition.clone().sub(barrelAxis.clone().multiplyScalar(0.035)), transition.clone().add(barrelAxis.clone().multiplyScalar(0.035)), 0.069, 0.07)
-      setMainCylinder(mainGlands, i, transition.clone().sub(barrelAxis.clone().multiplyScalar(0.042)), transition.clone().add(barrelAxis.clone().multiplyScalar(0.042)), 0.059, 0.084)
-      for (let rib = 0; rib < 3; rib++) {
-        const position = fixed.clone().lerp(transition, 0.2 + rib * 0.11)
-        setMainRib(i * 3 + rib, position, mainTempQuaternion.setFromUnitVectors(actuatorAxis, barrelAxis))
-      }
-      setMainCylinder(mainRods, i, transition, transformed, 0.029)
-      const sealCenter = transition.clone().add(rodAxis.clone().multiplyScalar(0.038))
-      setMainCylinder(mainSeals, i, sealCenter.clone().sub(rodAxis.clone().multiplyScalar(0.0225)), sealCenter.clone().add(rodAxis.clone().multiplyScalar(0.0225)), 0.039, 0.045)
-      const eyeCenter = transformed.clone().sub(rodAxis.clone().multiplyScalar(0.04))
-      setMainCylinder(mainEyes, i, eyeCenter.clone().sub(rodAxis.clone().multiplyScalar(0.04)), eyeCenter.clone().add(rodAxis.clone().multiplyScalar(0.04)), 0.044, 0.08)
-      setMainCylinder(mainHoses, i, fixed.clone().add(tangent), transformed.clone().add(tangent), 0.013)
-      for (let end = 0; end < 2; end++) {
-        const anchor = (end ? transformed : fixed).clone().add(tangent)
-        const axis = end ? rodAxis : barrelAxis
-        setMainCylinder(
-          mainFerrules,
-          i * 2 + end,
-          anchor.clone().sub(axis.clone().multiplyScalar(0.0225)),
-          anchor.clone().add(axis.clone().multiplyScalar(0.0225)),
-          0.021,
-          0.045,
-        )
-      }
-      setMainJoint(i, fixed)
-      setMainJoint(mainActuatorCount + i, transformed)
+      // Recover the exit centre from the first harmonic of the actual lip
+      // radii. Flame, spill light and sparks follow the same deflection.
+      const radius = hingeRadius - lipSpan * Math.sin(angle) - 0.202 * Math.cos(angle)
+      up -= radius * sin
+      side += radius * cos
     })
-    for (const batch of [
-      mainBarrels,
-      mainShoulders,
-      mainGlands,
-      mainRibs,
-      mainRods,
-      mainSeals,
-      mainEyes,
-      mainHoses,
-      mainFerrules,
-      mainJoints,
-    ]) {
+    exitCenter.set(hingeX + lipSpan, (2 * up) / count, (2 * side) / count)
+    exhaustAxis.set(lipSpan, exitCenter.y, exitCenter.z).normalize()
+    for (const batch of batches) {
       batch.instanceMatrix.needsUpdate = true
-      batch.computeBoundingSphere()
+      batch.boundingSphere = null
     }
   }
-
-  // Each feather now has its own small cylinder and piston. Repeated parts
-  // share one geometry/material batch, while the target groups remain children
-  // of their corresponding leaves so each piston follows leaf articulation.
-  const bladeAngles = Array.from({ length: count }, (_, i) => (i * tau) / count)
-  const bladeTargets = petals.map((leaf, i) => {
-    const target = new T.Group()
-    target.name = 'Blade actuator target ' + String(i + 1).padStart(2, '0')
-    target.position.set(0.645, 0, -0.043)
-    leaf.add(target)
-    return target
-  })
-  const barrelInstances = new T.InstancedMesh(
-    new T.CylinderGeometry(1, 1, 1, 16),
-    m.dark,
-    count,
-  )
-  barrelInstances.name = 'Blade hydraulic pressure barrels'
-  barrelInstances.castShadow = barrelInstances.receiveShadow = true
-  parent.add(barrelInstances)
-
-  const pistonInstances = new T.InstancedMesh(
-    new T.CylinderGeometry(1, 1, 1, 12),
-    m.bright,
-    count,
-  )
-  pistonInstances.name = 'Blade hydraulic piston rods'
-  pistonInstances.castShadow = pistonInstances.receiveShadow = true
-  parent.add(pistonInstances)
-
-  const jointInstances = new T.InstancedMesh(new T.SphereGeometry(1, 12, 8), m.satin, count * 2)
-  jointInstances.name = 'Blade hydraulic spherical joints'
-  jointInstances.castShadow = jointInstances.receiveShadow = true
-  parent.add(jointInstances)
-
-  const clevisGeometry = new T.BoxGeometry(0.091, 0.097, 0.077)
-  const clevisInstances = new T.InstancedMesh(clevisGeometry, m.carbon, count * 2)
-  clevisInstances.name = 'Blade hydraulic clevises'
-  clevisInstances.castShadow = clevisInstances.receiveShadow = true
-  parent.add(clevisInstances)
-
-  const pinInstances = new T.InstancedMesh(
-    new T.CylinderGeometry(1, 1, 1, 12),
-    m.bright,
-    count * 2,
-  )
-  pinInstances.name = 'Blade hydraulic pivot pins'
-  pinInstances.castShadow = pinInstances.receiveShadow = true
-  parent.add(pinInstances)
-
-  // Seat both collars on the hinge race, in front of the variable aperture.
-  const collars = new Mill()
-  collars.ring(m.dark, 2.48 - pivot, 1.108, 0.133, 0.087, 0.009)
-  collars.ring(m.bronze, 2.421 - pivot, 1.116, 0.027, 0.072, 0.005)
-  collars.ring(m.bright, 2.545 - pivot, 1.102, 0.021, 0.048, 0.004)
-  collars.finish(vector, 'Blade actuator bearing race')
-
-  const yAxis = new T.Vector3(0, 1, 0)
-  const xAxis = new T.Vector3(1, 0, 0)
-  const tempMatrix = new T.Matrix4()
-  const tempQuaternion = new T.Quaternion()
-  const tempScale = new T.Vector3()
-  const tempPosition = new T.Vector3()
-  const tempDirection = new T.Vector3()
-  const tempWorld = new T.Vector3()
-  const parentQuaternion = new T.Quaternion()
-  const inverseParentQuaternion = new T.Quaternion()
-  const leafQuaternion = new T.Quaternion()
-  function setCylinder(
-    mesh: T.InstancedMesh,
-    index: number,
-    from: T.Vector3,
-    to: T.Vector3,
-    radius: number,
-  ) {
-    tempDirection.copy(to).sub(from)
-    const length = Math.max(tempDirection.length(), 0.001)
-    tempPosition.copy(from).add(to).multiplyScalar(0.5)
-    tempQuaternion.setFromUnitVectors(yAxis, tempDirection.normalize())
-    tempScale.set(radius, length, radius)
-    tempMatrix.compose(tempPosition, tempQuaternion, tempScale)
-    mesh.setMatrixAt(index, tempMatrix)
-  }
-
-  function setJoint(index: number, position: T.Vector3, radius: number) {
-    tempMatrix.compose(position, new T.Quaternion(), tempScale.setScalar(radius))
-    jointInstances.setMatrixAt(index, tempMatrix)
-  }
-
-  function setClevis(index: number, position: T.Vector3, quaternion: T.Quaternion) {
-    tempMatrix.compose(position, quaternion, tempScale.set(1, 1, 1))
-    clevisInstances.setMatrixAt(index, tempMatrix)
-  }
-
-  function setPin(index: number, point: T.Vector3, direction: T.Vector3) {
-    tempPosition.copy(point)
-    tempDirection.copy(direction).normalize().multiplyScalar(0.088)
-    setCylinder(pinInstances, index, tempPosition.clone().sub(tempDirection), tempPosition.clone().add(tempDirection), 0.02)
-  }
-
-  const bladeActuators = bladeAngles.map((angle, i) => {
-    const fixed = polar(2.514 - pivot, 1.12, angle)
-    const fixedTangent = new T.Vector3(0, -Math.cos(angle), -Math.sin(angle))
-    const fixedQuaternion = new T.Quaternion().setFromAxisAngle(xAxis, angle)
-    return { fixed, fixedTangent, fixedQuaternion, target: bladeTargets[i], leaf: petals[i] }
-  })
-
-  const gimbalToParent = new T.Matrix4()
-  const gimbalRotation = new T.Quaternion()
-  const updateBladeActuators = (prepared = false) => {
-    if (!prepared) prepareActuatorMatrices()
-    parent.matrixWorld.decompose(tempPosition, parentQuaternion, tempScale)
-    inverseParentQuaternion.copy(parentQuaternion).invert()
-    gimbalToParent.multiplyMatrices(parentWorldInverse, vector.matrixWorld)
-    gimbalRotation.setFromRotationMatrix(gimbalToParent)
-    bladeActuators.forEach(({ fixed: anchor, fixedTangent, fixedQuaternion, target, leaf }, i) => {
-      const fixed = anchor.clone().applyMatrix4(gimbalToParent)
-      tempWorld.setFromMatrixPosition(target.matrixWorld).applyMatrix4(parentWorldInverse)
-      const moving = tempWorld
-      const gland = fixed.clone().lerp(moving, 0.51)
-      const rodStart = gland.clone().lerp(fixed, 0.06)
-      setCylinder(barrelInstances, i, fixed, gland, 0.034)
-      setCylinder(pistonInstances, i, rodStart, moving, 0.019)
-      setJoint(i, fixed, 0.05)
-      setJoint(count + i, moving, 0.046)
-
-      setClevis(i, fixed, tempQuaternion.copy(gimbalRotation).multiply(fixedQuaternion))
-      leaf.matrixWorld.decompose(tempPosition, leafQuaternion, tempScale)
-      tempQuaternion.copy(inverseParentQuaternion).multiply(leafQuaternion)
-      setClevis(count + i, moving, tempQuaternion)
-
-
-      setPin(i, fixed, fixedTangent.clone().applyQuaternion(gimbalRotation))
-      tempDirection.set(0, -1, 0).applyQuaternion(leafQuaternion).applyQuaternion(inverseParentQuaternion)
-      setPin(count + i, moving, tempDirection)
-    })
-    barrelInstances.instanceMatrix.needsUpdate = true
-    pistonInstances.instanceMatrix.needsUpdate = true
-    jointInstances.instanceMatrix.needsUpdate = true
-    clevisInstances.instanceMatrix.needsUpdate = true
-    pinInstances.instanceMatrix.needsUpdate = true
-    barrelInstances.computeBoundingSphere()
-    pistonInstances.computeBoundingSphere()
-    jointInstances.computeBoundingSphere()
-    clevisInstances.computeBoundingSphere()
-    pinInstances.computeBoundingSphere()
-  }
-
-  const updateActuators = () => {
-    prepareActuatorMatrices()
-    updateHydraulics(true)
-    updateBladeActuators(true)
-  }
-  updateActuators()
-  return { petals, vector, updateHydraulics, updateBladeActuators, updateActuators }
+  return { petals, vector, drive, exhaustAxis, exitCenter }
 }

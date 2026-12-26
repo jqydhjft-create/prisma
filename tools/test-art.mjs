@@ -134,90 +134,96 @@ const engine = turbofan()
 const original = engine.groups.map((o) => o.position.clone())
 assert.equal(engine.petals.length, 18)
 assert.equal(engine.groups.length, 6)
-const mainRodBatch = engine.model.getObjectByName('Chrome piston rod')
-assert(mainRodBatch?.isInstancedMesh, 'The four main piston rods should use one shared instance batch')
-assert.equal(mainRodBatch.count, 4, 'The vector nozzle must have four hydraulic piston rods')
-const mainRodMatrices = () =>
-  Array.from({ length: mainRodBatch.count }, (_, i) => {
-    const matrix = new Matrix4()
-    mainRodBatch.getMatrixAt(i, matrix)
-    return matrix
-  })
-const neutralMainRods = mainRodMatrices()
-engine.aim(0.8, -0.6)
-assert(
-  mainRodMatrices().some((matrix, i) => !matrix.equals(neutralMainRods[i])),
-  'Hydraulic piston rods must follow nozzle vectoring',
-)
-engine.aim(0, 0)
-const deferredMainRods = mainRodMatrices()
-engine.aim(0.8, -0.6, true)
-assert(
-  mainRodMatrices().every((matrix, i) => matrix.equals(deferredMainRods[i])),
-  'Deferred aim updates should leave actuator instances untouched until pose is applied',
-)
-engine.pose(0, 0, 0.8, -0.6)
-assert(
-  mainRodMatrices().some((matrix, i) => !matrix.equals(deferredMainRods[i])),
-  'The frame pose should apply the deferred vector update in one actuator pass',
-)
-engine.aim(0, 0)
+const outerActuator =
+  /^(Chrome piston rod|Hydraulic |Flexible hydraulic lines|Vector actuator |Nozzle vector gimbal)/
+engine.groups[5].traverse((node) => {
+  assert(!outerActuator.test(node.name), 'Unexpected hardware: ' + node.name)
+})
 const bladeRods = engine.model.getObjectByName('Blade hydraulic piston rods')
 const bladeBarrels = engine.model.getObjectByName('Blade hydraulic pressure barrels')
-assert(bladeRods?.isInstancedMesh, 'Per-petal piston rods should use a shared instance batch')
-assert(bladeBarrels?.isInstancedMesh, 'Per-petal barrels should use a shared instance batch')
-assert.equal(bladeRods.count, 18, 'Each nozzle petal must have its own hydraulic piston')
-assert.equal(bladeBarrels.count, 18, 'Each nozzle petal must have its own pressure barrel')
-const bladeRodMatrix = (index) => {
-  const matrix = new Matrix4()
-  bladeRods.getMatrixAt(index, matrix)
-  return matrix
+for (const batch of [bladeRods, bladeBarrels]) {
+  assert(batch?.isInstancedMesh && batch.count === 18, 'One shared actuator ring must drive all 18 petals')
 }
-const bladeNeutral = Array.from({ length: 18 }, (_, i) => bladeRodMatrix(i))
-engine.aim(0.8, -0.6)
-assert(
-  bladeNeutral.some((matrix, i) => !matrix.equals(bladeRodMatrix(i))),
-  'Per-petal piston instances must follow vector nozzle movement',
-)
-engine.aim(0, 0)
-const beforeOpening = Array.from({ length: 18 }, (_, i) => bladeRodMatrix(i))
-engine.pose(0, 1)
-assert(
-  beforeOpening.some((matrix, i) => !matrix.equals(bladeRodMatrix(i))),
-  'Per-petal piston instances must follow nozzle petal articulation',
-)
-engine.pose(0, 0)
-// The first blade does not turn under purely lateral deflection. All other
-// instances must still move with their own actuator, including after a reset.
 const sync = instancePetals(engine)
 const blades = engine.vector.children.filter((node) => node.isInstancedMesh && node.name.startsWith('Feather'))
 assert.equal(blades.length, 6)
-const read = (batch, i) => {
+const instanceWorld = (batch, i) => {
   const matrix = new Matrix4()
   batch.getMatrixAt(i, matrix)
-  return matrix
+  return matrix.premultiply(batch.matrixWorld)
 }
-for (const [power, y, z] of [[0,0,0],[0,0,1],[1,-1,1],[0.5,1,-1],[0,0,0]]) {
-  engine.aim(z, y, true)
-  engine.pose(0, power, y, z)
+const endpoint = (matrix, y) => new Vector3(0, y, 0).applyMatrix4(matrix)
+engine.vector.updateMatrix()
+const ring = engine.vector.matrix.clone()
+const fixedSeats = []
+const barrelLengths = []
+function checkActuators(power, x, y, split = 0) {
+  engine.pose(split, power, x, y)
   sync()
   engine.model.updateMatrixWorld(true)
-  engine.petals.forEach((petal, i) => {
-    const placement = petal.parent.matrix.clone().multiply(petal.matrix)
+  assert(engine.vector.matrix.equals(ring), 'The hinge ring must stay fixed in the exhaust module')
+  const { exhaustAxis } = engine
+  assert(Math.abs(exhaustAxis.length() - 1) < 1e-6 && exhaustAxis.x > 0)
+  assert(x ? -x * exhaustAxis.z > 0 : Math.abs(exhaustAxis.z) < 1e-6, 'Incorrect horizontal steering')
+  assert(y ? y * exhaustAxis.y > 0 : Math.abs(exhaustAxis.y) < 1e-6, 'Incorrect vertical steering')
+  const toNozzle = engine.groups[5].matrixWorld.clone().invert()
+  const center = new Vector3()
+  const strokes = engine.petals.map((petal, i) => {
     for (const batch of blades) {
-      const actual = read(batch, i)
-      assert(actual.elements.every((n, k) => Math.abs(n - placement.elements[k]) < 1e-5))
+      const actual = instanceWorld(batch, i)
+      assert(actual.elements.every((n, k) => Math.abs(n - petal.matrixWorld.elements[k]) < 1e-5))
     }
     const anchor = petal.children.find((item) => item.name.startsWith('Blade actuator target'))
-    const rod = read(bladeRods, i)
-    const end = new Vector3(0, 0.5, 0).applyMatrix4(rod).applyMatrix4(bladeRods.matrixWorld)
+    const barrel = instanceWorld(bladeBarrels, i)
+    const rod = instanceWorld(bladeRods, i)
+    const base = endpoint(barrel, -0.5)
+    const tip = endpoint(barrel, 0.5)
+    const start = endpoint(rod, -0.5)
+    const end = endpoint(rod, 0.5)
+    center.add(end)
+    const seat = base.clone().applyMatrix4(toNozzle)
+    fixedSeats[i] ??= seat
+    barrelLengths[i] ??= base.distanceTo(tip)
+    assert(seat.distanceTo(fixedSeats[i]) < 1e-5, 'The cylinder seat must stay on the fixed ring')
+    assert(Math.abs(base.distanceTo(tip) - barrelLengths[i]) < 1e-5, 'Only the piston should telescope')
     assert(end.distanceTo(anchor.getWorldPosition(new Vector3())) < 1e-5, 'Rod must land on its saddle')
-    const tip = new Vector3(0, 0.5, 0).applyMatrix4(read(bladeBarrels, i))
-    const start = new Vector3(0, -0.5, 0).applyMatrix4(rod)
-    const overlap = start.distanceTo(tip)
-    assert(overlap > 0 && overlap < 0.04 && start.x < tip.x, 'Rod must enter the cylinder')
+    const axis = tip.clone().sub(base).normalize()
+    const overlap = tip.clone().sub(start).dot(axis)
+    assert(overlap > 0 && overlap < barrelLengths[i], 'The piston must stay inside the barrel')
+    assert(start.clone().addScaledVector(axis, overlap).distanceTo(tip) < 1e-5)
+    assert(end.clone().sub(start).normalize().dot(axis) > 0.99999, 'The piston must track the barrel axis')
+    const exposed = end.clone().sub(tip).dot(axis)
+    assert(exposed > 0, 'The piston eye must clear the cylinder')
+    return exposed
   })
+  center.setX(0)
+  if (x || y) {
+    const direction = new Vector3(0, exhaustAxis.y, exhaustAxis.z).normalize()
+    assert(center.normalize().dot(direction) > 0.999, 'The plume must follow the physical leaf deflection')
+  } else assert(center.length() < 1e-5, 'Centered steering must leave the nozzle symmetric')
+  return strokes
 }
+// Opposing pistons exchange stroke under a reversed command at constant power.
+for (const power of [0, 0.5, 1]) {
+  const neutral = checkActuators(power, 0, 0)
+  // A vertical command leaves petal 1 stationary. The other instances still need updating.
+  for (const [x, y] of [[0, 1], [1, 0], [1, -1], [1, 1]]) {
+    const forward = checkActuators(power, x, y)
+    const reverse = checkActuators(power, -x, -y)
+    assert(Math.max(...forward) - Math.min(...forward) > 0.001, 'Steering must change piston travel')
+    for (let i = 0; i < 18; i++) {
+      const opposite = (i + 9) % 18
+      assert(Math.abs(forward[i] - reverse[opposite]) < 1e-5, 'Reversing aim should swap opposing strokes')
+      assert(Math.abs((forward[i] + reverse[i]) / 2 - neutral[i]) < 1e-5, 'Common travel must be preserved')
+    }
+  }
+  const centered = checkActuators(power, 0, 0)
+  assert(centered.every((v, i) => Math.abs(v - neutral[i]) < 1e-5), 'Steering must return to neutral')
+}
+checkActuators(0.5, 0.6, -0.8, 1)
+const closed = checkActuators(0, 0, 0)
+const opened = checkActuators(1, 0, 0)
+assert(opened.every((v, i) => Math.abs(v - closed[i]) > 0.001), 'Power must drive every piston')
 const [intake, fan] = engine.groups
 const first = engine.petals[0]
 engine.pose(0, 1)
