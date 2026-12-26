@@ -70,6 +70,35 @@ async function checkHover(page, focus = false) {
   assert.equal(sample.high.base, sample.low.base)
   if (focus) assert(sample.low.opacity > sample.high.opacity)
 }
+async function checkFixedDesk(page) {
+  const { width, height } = page.viewportSize()
+  const front = page.locator('.desk-depth.front')
+  const back = page.locator('.desk-depth.back')
+  const before = await Promise.all([front.boundingBox(), back.boundingBox()])
+  const screen = await item(page, 'island').boundingBox()
+  await page.mouse.move(screen.x + screen.width / 2, screen.y + screen.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(width * .78, height * .83, { steps: 8 })
+  await page.waitForTimeout(620)
+  assert.deepEqual(await Promise.all([front.boundingBox(), back.boundingBox()]), before)
+  await page.mouse.up()
+  assert.equal(await page.locator('.desk.zoomed').count(), 0)
+  await page.mouse.move(width * .07, height * .12)
+  await page.waitForTimeout(620)
+  assert.deepEqual(await Promise.all([front.boundingBox(), back.boundingBox()]), before)
+}
+async function checkSteam(page) {
+  const steam = page.locator('.desk-steam')
+  const rim = await steam.boundingBox()
+  const desk = await page.locator('.desk-depth.front').boundingBox()
+  assert(rim && Math.abs(rim.x + rim.width / 2 - desk.x - desk.width * 0.4177) < 1)
+  assert(Math.abs(rim.y + rim.height - desk.y - desk.height * 0.5241) < 1)
+  const wisp = steam.locator('svg').first()
+  const first = await wisp.boundingBox()
+  await page.waitForTimeout(240)
+  assert.notDeepEqual(await wisp.boundingBox(), first)
+  assert.equal(await steam.evaluate((node) => getComputedStyle(node).pointerEvents), 'none')
+}
 try {
   const page = await create({ viewport: { width: 1280, height: 800 } })
   await page.goto(url)
@@ -88,7 +117,15 @@ try {
   assert(!resources.some(([name]) => /three|\.glb|^night|exhibit-|^aster-|^jet-|^vr-/.test(name)))
   assert.equal(await page.locator('canvas').count(), 0)
   await checkHover(page)
+  await checkSteam(page)
   await shot(page, 'desk')
+  await checkFixedDesk(page)
+  await page.setViewportSize({ width: 639, height: 697 })
+  await page.waitForTimeout(800)
+  await checkFixedDesk(page)
+  await checkSteam(page)
+  await shot(page, 'narrow-tablet')
+  await page.setViewportSize({ width: 1280, height: 800 })
   await button(page, '标出可互动的物件').click()
   // Projected camera lens is the only assembly target, even on a wide crop.
   assert.equal(await page.locator('[data-item="assembly"]').count(), 1)
@@ -194,6 +231,7 @@ try {
   await page.mouse.move(600, 700)
   await page.waitForTimeout(600)
   await checkHover(page)
+  await checkSteam(page)
   await shot(page, 'night')
   for (const kind of ['books', 'journal']) {
     await item(page, kind).click()
@@ -225,6 +263,7 @@ try {
   await mobile.goto(url)
   await mobile.waitForLoadState('networkidle')
   await shot(mobile, 'portrait')
+  assert(await mobile.locator('.desk-steam').isHidden())
   console.log(
     'Mobile',
     await mobile.evaluate(() =>

@@ -3,11 +3,12 @@ import { ArrowUpRight, Menu, Mouse, Scan, X } from 'lucide-react'
 import { media } from '@/data/media'
 import { Exhibit } from './ModelView'
 import { Paper } from './Paper'
+import { Steam } from './Steam'
 import layout from './layout.json'
 import './room.css'
 
 // Coordinates are relative to the uncropped 4:3 camera, including the hit areas.
-// Separate the wall from the desk so targets follow their own depth plane.
+// The wall and desk share a fixed camera, including when dragging with a mouse.
 // Blender exports the mesh silhouette separately from each physical base.
 function hitArea([x, y, width, height]: number[], padX: number, padY: number) {
   return [x, y, width + 2 * padX, height + 2 * padY] as const
@@ -135,22 +136,16 @@ export function Room({ night, setNight, launch }: Props) {
   const drag = useRef<{ x: number; y: number; start: number; moved: boolean } | null>(null)
   const prior = useRef<HTMLElement | null>(null)
   const [single] = useState(() => limited || reduce.matches)
-  const parallax = !single && w >= 720
   const sky = night ? 'night' : 'day'
   const file = (layer: string) => media('room/' + sky + layer + '.webp')
   // Keep the camera shelf and open journal in the same frame, including ultrawide screens.
   const viewWidth = Math.min(w, h * 2.02)
-  const width = Math.ceil(Math.max(viewWidth, (h * 4) / 3) + (parallax ? 24 : 0))
+  const width = Math.ceil(Math.max(viewWidth, (h * 4) / 3))
   const height = width * 0.75
-  const margin = parallax ? 11 : 0
   const initialPan = w / width >= 0.32 ? Math.min(0.489, 0.244 + w / (2 * width)) : 0.489
-  const x = clamp((pan ?? initialPan) * width, viewWidth / 2 + margin, width - viewWidth / 2 - margin)
+  const x = clamp((pan ?? initialPan) * width, viewWidth / 2, width - viewWidth / 2)
   const headroom = (layout.assembly[1] - layout.assembly[3] / 2) * height
-  const cropTop = clamp(
-    headroom - Math.max(14, h * 0.026),
-    margin * 0.75,
-    Math.max(margin * 0.75, height - h - margin * 0.75),
-  )
+  const cropTop = clamp(headroom - Math.max(14, h * 0.026), 0, height - h)
   const y = h / 2 + cropTop
   const current = focus && objects[focus]
   // Include the gap and the entire illuminated base while easing into the close-up.
@@ -227,18 +222,12 @@ export function Room({ night, setNight, launch }: Props) {
   }
   function move(e: PointerEvent) {
     const state = drag.current
-    if (state && e.buttons && width - w > 55) {
-      const delta = e.clientX - state.x
-      if (Math.hypot(delta, e.clientY - state.y) > 7) state.moved = true
-      if (state.moved) {
-        setPan(clamp((state.start - delta) / width, w / (2 * width), 1 - w / (2 * width)))
-        setSeen(true)
-      }
-      return
-    }
-    if (e.pointerType === 'mouse' && parallax && !focus && !reduce.matches) {
-      world.current?.style.setProperty('--mx', (1 - (e.clientX * 2) / w).toFixed(3))
-      world.current?.style.setProperty('--my', (1 - (e.clientY * 2) / h).toFixed(3))
+    if (!state || !e.buttons || !e.isPrimary) return
+    const delta = e.clientX - state.x
+    if (Math.hypot(delta, e.clientY - state.y) > 7) state.moved = true
+    if (state.moved && e.pointerType === 'touch' && width - w > 55) {
+      setPan(clamp((state.start - delta) / width, w / (2 * width), 1 - w / (2 * width)))
+      setSeen(true)
     }
   }
   const label = (id: Key) => (id === 'lamp' && night ? '台灯 · 切到白天' : objects[id][0])
@@ -320,7 +309,8 @@ export function Room({ night, setNight, launch }: Props) {
         onPointerDown={(e) => {
           if (e.button !== 0 || !e.isPrimary) return
           drag.current = { x: e.clientX, y: e.clientY, start: x, moved: false }
-          if (width - w > 55) (e.target as Element).setPointerCapture(e.pointerId)
+          if (e.pointerType === 'touch' && width - w > 55)
+            (e.target as Element).setPointerCapture(e.pointerId)
         }}
         onPointerCancel={() => {
           drag.current = null
@@ -330,10 +320,6 @@ export function Room({ night, setNight, launch }: Props) {
           drag.current = null
         }}
         onPointerMove={move}
-        onPointerLeave={() => {
-          world.current?.style.removeProperty('--mx')
-          world.current?.style.removeProperty('--my')
-        }}
       >
         {width < w && (
           <div
@@ -377,6 +363,7 @@ export function Room({ night, setNight, launch }: Props) {
               />
             )}
             {!limited && <Display w={width} h={height} paused={!!focus || menu} />}
+            <Steam />
             {hits(false)}
           </div>
         </div>
@@ -425,7 +412,9 @@ export function Room({ night, setNight, launch }: Props) {
           {!menu && !seen && (
             <div className="desk-tip">
               <Mouse size={15} />
-              {width - w > 55 ? '左右拖动，点选物件' : '点击物件探索'}
+              {width - w > 55
+                ? navigator.maxTouchPoints ? '左右滑动，点选物件' : '点击物件或打开目录'
+                : '点击物件探索'}
             </div>
           )}
           {menu && (
