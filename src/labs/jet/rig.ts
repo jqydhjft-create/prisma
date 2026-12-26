@@ -8,7 +8,7 @@ type Engine = ReturnType<typeof turbofan>
 export function instancePetals(engine: Engine) {
   const { petals } = engine
   const vector = engine.vector
-  const batches = petals[0].children.map((piece) => {
+  const batches = petals[0].children.filter((node) => node instanceof T.Mesh).map((piece) => {
     const { geometry, material } = piece as T.Mesh
     const batch = new T.InstancedMesh(geometry, material, petals.length)
     batch.name = piece.name
@@ -22,16 +22,19 @@ export function instancePetals(engine: Engine) {
     leaf.parent!.updateMatrix()
   })
   const local = new T.Matrix4()
-  let previous = -1
+  const previous = new Float64Array(petals.length).fill(NaN)
   return () => {
-    if (previous === petals[0].rotation.y) return
-    previous = petals[0].rotation.y
+    if (petals.every((leaf, i) => leaf.rotation.y === previous[i])) return
     petals.forEach((leaf, i) => {
+      previous[i] = leaf.rotation.y
       leaf.updateMatrix()
       local.multiplyMatrices(leaf.parent!.matrix, leaf.matrix)
       for (const batch of batches) batch.setMatrixAt(i, local)
     })
-    for (const batch of batches) batch.instanceMatrix.needsUpdate = true
+    for (const batch of batches) {
+      batch.instanceMatrix.needsUpdate = true
+      batch.boundingSphere = null
+    }
   }
 }
 export const views = ['整机', '进气口', '管线', '尾喷口', '剖视']

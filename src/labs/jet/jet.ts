@@ -281,7 +281,7 @@ export function runJet(canvas: HTMLCanvasElement, send: (state: Controls) => voi
       engine.turbine.rotation.x -= dt * active * 8.321
     }
     vector.lerp(targetVector, 1 - Math.exp(-dt * 8.4))
-    engine.aim(vector.x, vector.y)
+    engine.aim(vector.x, vector.y, true)
     picture.vector(vector.x, vector.y)
     engine.pose(open, power * lit, vector.y, vector.x)
     section.set(!state.open && state.part === 4, state.wire)

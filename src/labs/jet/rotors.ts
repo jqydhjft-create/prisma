@@ -16,7 +16,9 @@ export function vanes(
   wide = false,
 ) {
   const slots = tau / count
-  const samples = wide ? 16 : 5
+  const compact = face.userData.compact
+  const samples = compact ? (wide ? 9 : 3) : (wide ? 16 : 5)
+  const columns = compact ? (wide ? 6 : 3) : (wide ? 9 : 4)
   function point(u: number, v: number, side: number) {
     const r = root + v * (tip - root)
     const stagger = wide ? 0.98 - 0.47 * v : 0.92 - 0.19 * v
@@ -34,11 +36,11 @@ export function vanes(
   const rim = wide ? 0.044 : 0
   blades(
     face,
-    grid(wide ? 9 : 4, samples, (u, v) => point(rim + u * (1 - rim), v, -1)),
+    grid(columns, samples, (u, v) => point(rim + u * (1 - rim), v, -1)),
   )
   blades(
     face,
-    grid(wide ? 9 : 4, samples, (u, v) => point(1 - u * (1 - rim), v, 1)),
+    grid(columns, samples, (u, v) => point(1 - u * (1 - rim), v, 1)),
   )
   if (wide) {
     blades(

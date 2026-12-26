@@ -73,10 +73,18 @@ function Gallery({ lab }: { lab: Lab }) {
   )
 }
 
-export function ProjectDialog({ lab, onClose }: { lab: Lab; onClose: () => void }) {
+export function ProjectDialog({
+  lab,
+  onClose,
+  immersive = false,
+}: {
+  lab: Lab
+  immersive?: boolean
+  onClose: () => void
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [info, showInfo] = useState(false)
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpanded] = useState(immersive)
   const [copied, copy] = useState(false)
   const [manual, setManual] = useState(false)
   const Scene = scenes[lab.id]
@@ -114,7 +122,7 @@ export function ProjectDialog({ lab, onClose }: { lab: Lab; onClose: () => void 
       className={'lab-dialog' + (expanded ? ' large' : '')}
       onCancel={(event) => {
         event.preventDefault()
-        if (expanded) setExpanded(false)
+        if (expanded && !immersive) setExpanded(false)
         else onClose()
       }}
       onClick={(e) => {

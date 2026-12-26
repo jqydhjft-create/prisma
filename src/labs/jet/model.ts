@@ -14,10 +14,10 @@ export const sections = [
   { name: '喷口', x: 2.889, shift: 3.351 },
 ]
 
-export function turbofan() {
+export function turbofan(compact = false) {
   const model = new T.Group()
   model.name = 'VX-07'
-  const m = alloys()
+  const m = alloys(compact)
   const groups = [
     '01 Inlet cowling',
     '02 Fan',
@@ -43,7 +43,7 @@ export function turbofan() {
   shaftModule(turbine, m, true)
   const shield = assembly(groups[4], 'Exhaust casing')
   hotCase(shield, m)
-  const { petals, vector } = exhaust(groups[5], m)
+  const { petals, vector, updateActuators } = exhaust(groups[5], m)
   const materialList = Object.values(m)
   m.hot.emissive.set(0xff5811)
   // Vectoring is expressed as two small nozzle-axis deflections. The petals
@@ -62,20 +62,22 @@ export function turbofan() {
       const angle = (i * Math.PI * 2) / petals.length
       petal.rotation.y = 0.102 - 0.129 * power + vector * Math.cos(angle) + lateral * Math.sin(angle)
     })
+    updateActuators()
     m.hot.emissiveIntensity = power * 4.58
     m.hot.emissive.lerpColors(ember, blue, T.MathUtils.smoothstep(power, 0.41, 0.83))
   }
-  function aim(horizontal: number, vertical: number) {
+  function aim(horizontal: number, vertical: number, deferActuatorUpdate = false) {
     vector.rotation.set(
       0,
       T.MathUtils.clamp(horizontal, -1, 1) * 0.14,
       T.MathUtils.clamp(vertical, -1, 1) * 0.14,
     )
+    if (!deferActuatorUpdate) updateActuators()
   }
   const ember = new T.Color(0xff5811),
     blue = new T.Color(0x5396ff)
   pose(0, 0)
-  aim(0, 0)
+  aim(0, 0, true)
   return {
     model,
     finishes: m,

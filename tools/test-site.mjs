@@ -55,7 +55,7 @@ try {
     await btn('关闭作品').click()
     await select('dialog').waitFor({ state: 'detached' })
   }
-  await page.goto(url)
+  await page.goto(url + '#archive')
   await select('.viewer-tools').waitFor()
   const display = select('.display-model canvas')
   const before = await display.screenshot()
@@ -301,7 +301,7 @@ try {
   })
   if (portable) await mobile.context().setOffline(true)
   mobile.on('pageerror', (e) => errors.push(e.message))
-  await mobile.goto(url)
+  await mobile.goto(url + '#archive')
   await mobile.getByRole('button', { name: '展开导航' }).tap()
   await mobile.getByRole('link', { name: '精选作品' }).tap()
   assert(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -341,7 +341,7 @@ try {
       return type === 'webgl2' ? null : get.call(this, type, ...args)
     }
   })
-  await mobile.goto(url)
+  await mobile.goto(url + '#archive')
   await mobile.reload()
   await mobile.locator('.display-model img').waitFor()
   await mobile.waitForLoadState('networkidle')

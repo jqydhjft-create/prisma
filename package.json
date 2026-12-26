@@ -9,7 +9,7 @@
     "offline": "node tools/offline.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node tools/test-art.mjs && node tools/test-site.mjs"
+    "test": "node tools/test-art.mjs && node tools/test-room.mjs && node tools/test-site.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",

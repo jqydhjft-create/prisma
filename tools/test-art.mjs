@@ -3,7 +3,7 @@ import { build } from 'esbuild'
 import { unlink, mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { Vector3, Box3 } from 'three'
+import { Vector3, Box3, Matrix4 } from 'three'
 
 const cache = resolve('node_modules/.tmp')
 await mkdir(cache, { recursive: true })
@@ -15,6 +15,7 @@ await build({
   export {walker, movementBuffer} from './src/labs/island/walk.ts'
   export {makeIsland,graybox} from './src/labs/island/world.ts'
   export {turbofan} from './src/labs/jet/model.ts'
+  export {instancePetals} from './src/labs/jet/rig.ts'
   `,
     resolveDir: process.cwd(),
   },
@@ -24,7 +25,7 @@ await build({
   bundle: true,
   outfile: entry,
 })
-const { turbofan, makeIsland, graybox, position, pathTo, roads, walker, movementBuffer } = await import(
+const { turbofan, instancePetals, makeIsland, graybox, position, pathTo, roads, walker, movementBuffer } = await import(
   pathToFileURL(entry)
 )
 await unlink(entry)
@@ -133,6 +134,90 @@ const engine = turbofan()
 const original = engine.groups.map((o) => o.position.clone())
 assert.equal(engine.petals.length, 18)
 assert.equal(engine.groups.length, 6)
+const mainRodBatch = engine.model.getObjectByName('Chrome piston rod')
+assert(mainRodBatch?.isInstancedMesh, 'The four main piston rods should use one shared instance batch')
+assert.equal(mainRodBatch.count, 4, 'The vector nozzle must have four hydraulic piston rods')
+const mainRodMatrices = () =>
+  Array.from({ length: mainRodBatch.count }, (_, i) => {
+    const matrix = new Matrix4()
+    mainRodBatch.getMatrixAt(i, matrix)
+    return matrix
+  })
+const neutralMainRods = mainRodMatrices()
+engine.aim(0.8, -0.6)
+assert(
+  mainRodMatrices().some((matrix, i) => !matrix.equals(neutralMainRods[i])),
+  'Hydraulic piston rods must follow nozzle vectoring',
+)
+engine.aim(0, 0)
+const deferredMainRods = mainRodMatrices()
+engine.aim(0.8, -0.6, true)
+assert(
+  mainRodMatrices().every((matrix, i) => matrix.equals(deferredMainRods[i])),
+  'Deferred aim updates should leave actuator instances untouched until pose is applied',
+)
+engine.pose(0, 0, 0.8, -0.6)
+assert(
+  mainRodMatrices().some((matrix, i) => !matrix.equals(deferredMainRods[i])),
+  'The frame pose should apply the deferred vector update in one actuator pass',
+)
+engine.aim(0, 0)
+const bladeRods = engine.model.getObjectByName('Blade hydraulic piston rods')
+const bladeBarrels = engine.model.getObjectByName('Blade hydraulic pressure barrels')
+assert(bladeRods?.isInstancedMesh, 'Per-petal piston rods should use a shared instance batch')
+assert(bladeBarrels?.isInstancedMesh, 'Per-petal barrels should use a shared instance batch')
+assert.equal(bladeRods.count, 18, 'Each nozzle petal must have its own hydraulic piston')
+assert.equal(bladeBarrels.count, 18, 'Each nozzle petal must have its own pressure barrel')
+const bladeRodMatrix = (index) => {
+  const matrix = new Matrix4()
+  bladeRods.getMatrixAt(index, matrix)
+  return matrix
+}
+const bladeNeutral = Array.from({ length: 18 }, (_, i) => bladeRodMatrix(i))
+engine.aim(0.8, -0.6)
+assert(
+  bladeNeutral.some((matrix, i) => !matrix.equals(bladeRodMatrix(i))),
+  'Per-petal piston instances must follow vector nozzle movement',
+)
+engine.aim(0, 0)
+const beforeOpening = Array.from({ length: 18 }, (_, i) => bladeRodMatrix(i))
+engine.pose(0, 1)
+assert(
+  beforeOpening.some((matrix, i) => !matrix.equals(bladeRodMatrix(i))),
+  'Per-petal piston instances must follow nozzle petal articulation',
+)
+engine.pose(0, 0)
+// The first blade does not turn under purely lateral deflection. All other
+// instances must still move with their own actuator, including after a reset.
+const sync = instancePetals(engine)
+const blades = engine.vector.children.filter((node) => node.isInstancedMesh && node.name.startsWith('Feather'))
+assert.equal(blades.length, 6)
+const read = (batch, i) => {
+  const matrix = new Matrix4()
+  batch.getMatrixAt(i, matrix)
+  return matrix
+}
+for (const [power, y, z] of [[0,0,0],[0,0,1],[1,-1,1],[0.5,1,-1],[0,0,0]]) {
+  engine.aim(z, y, true)
+  engine.pose(0, power, y, z)
+  sync()
+  engine.model.updateMatrixWorld(true)
+  engine.petals.forEach((petal, i) => {
+    const placement = petal.parent.matrix.clone().multiply(petal.matrix)
+    for (const batch of blades) {
+      const actual = read(batch, i)
+      assert(actual.elements.every((n, k) => Math.abs(n - placement.elements[k]) < 1e-5))
+    }
+    const anchor = petal.children.find((item) => item.name.startsWith('Blade actuator target'))
+    const rod = read(bladeRods, i)
+    const end = new Vector3(0, 0.5, 0).applyMatrix4(rod).applyMatrix4(bladeRods.matrixWorld)
+    assert(end.distanceTo(anchor.getWorldPosition(new Vector3())) < 1e-5, 'Rod must land on its saddle')
+    const tip = new Vector3(0, 0.5, 0).applyMatrix4(read(bladeBarrels, i))
+    const start = new Vector3(0, -0.5, 0).applyMatrix4(rod)
+    const overlap = start.distanceTo(tip)
+    assert(overlap > 0 && overlap < 0.04 && start.x < tip.x, 'Rod must enter the cylinder')
+  })
+}
 const [intake, fan] = engine.groups
 const first = engine.petals[0]
 engine.pose(0, 1)
