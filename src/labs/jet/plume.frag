@@ -19,7 +19,7 @@ float turbulence(vec3 p){
 // Intersect camera rays with a finite box. In the film path the far faces
 // cover the view even when the lens crosses the back of the exhaust volume.
 void main(){
-  vec3 localCamera=(nozzleInverse*vec4(cameraPosition,1.)).xyz-vec3(1.418,0.,0.);
+  vec3 localCamera=(nozzleInverse*vec4(cameraPosition,1.)).xyz;
   vec3 ray=normalize(point-localCamera);
   vec3 origin=localCamera;
   vec3 inv=(2.*step(vec3(0.),ray)-1.)/max(abs(ray),vec3(.000001));
@@ -93,9 +93,8 @@ void main(){
     color+=vec3(4.94,1.206,.062)*(fringe*4.8+jets*.82)*exp(-1.22*x);
     color+=vec3(3.6,4.4,5.17)*exp(-6.71*x)*ramp*flicker*(.18+.82*thrust);
     color+=coreColor*(1.-smoothstep(.24,.97,r))*exp(-x*4.9);
-    // Fade in just behind the nozzle lip so the volume does not read as a
-    // flat luminous cap when the gimbal is tilted toward the camera.
-    float rootFade=smoothstep(.015,.105,u);
+    // A fixed fade distance keeps the flame seated as its length changes.
+    float rootFade=smoothstep(0.,.15,p.x);
     float weight=stepSize*life*exp(-1.23*u)*rootFade;
     light+=color*weight;
     haze+=exp(-abs(margin-.16)*4.)*weight;

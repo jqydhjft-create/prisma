@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { Mill, tau, grid, assembly, type Alloys, type Finish } from './machining'
+import { Mill, tau, polar, assembly, type Alloys } from './machining'
+import feather from './feather.json'
 
 export function hotCase(parent: T.Group, m: Alloys) {
   const b = new Mill()
@@ -42,20 +43,29 @@ export function hotCase(parent: T.Group, m: Alloys) {
 
 export function exhaust(parent: T.Group, m: Alloys) {
   const b = new Mill()
+  // A fixed, stepped carrier covers the roots without following the steering
+  // motion. The last lip sits outside the full sweep of the petals.
+  const hingeX = 2.465
+  const hingeRadius = 1
+  const seatX = 2.602
+  const seatRadius = 1.195
   b.turn(m.dark, [
     [2.116, 0.853],
-    [2.117, 1.014],
-    [2.276, 1.006],
-    [2.6, 0.92],
-    [2.696, 0.857],
-    [2.621, 0.843],
+    [2.117, 1.047],
+    [2.276, 1.072],
+    [2.427, 1.058],
+    [2.435, 0.9],
+    [2.57, 0.83],
+    [2.57, 0.804],
     [2.15, 0.84],
     [2.116, 0.853],
   ])
-  b.ring(m.bronze, 2.169, 1.074, 0.058, 0.105)
-  b.ring(m.carbon, 2.283, 1.062, 0.157, 0.11)
-  b.ring(m.bright, 2.37, 1.081, 0.055, 0.061)
-  b.ring(m.bronze, 2.504, 0.985, 0.184, 0.139)
+  b.ring(m.bronze, 2.169, 1.109, 0.058, 0.105)
+  b.ring(m.carbon, 2.283, 1.118, 0.157, 0.11)
+  b.ring(m.bright, 2.37, 1.143, 0.055, 0.091)
+  b.ring(m.dark, 2.487, 1.171, 0.193, 0.126, 0.009)
+  b.ring(m.bronze, 2.421, 1.182, 0.027, 0.072, 0.005)
+  b.ring(m.bright, 2.577, 1.166, 0.021, 0.049, 0.004)
   b.ring(m.black, 2.227, 0.855, 0.048, 0.601)
   for (const r of [0.342, 0.589, 0.794]) {
     b.ring(m.hot, 2.324, r, 0.081, 0.052)
@@ -73,89 +83,147 @@ export function exhaust(parent: T.Group, m: Alloys) {
   for (let i = 0; i < count; i++) {
     const a = (i * tau) / count
     b.box(m.bronze, 2.329, 0.578, a, 0.088, 0.042, 0.586)
-    b.bolt(m.brass, 2.319, 1.064, a, 0.029, 0.04)
-    b.box(m.dark, 2.459, 1.044, a, 0.218, 0.185, 0.124, 0.019)
-    b.box(m.satin, 2.495, 1.104, a, 0.212, 0.132, 0.042, 0.015)
-    b.box(m.black, 2.484, 1.129, a, 0.136, 0.035, 0.011)
-    b.bolt(m.satin, 2.396, 1.03, a + 0.119, 0.028, 0.028, true)
-    b.bolt(m.satin, 2.396, 1.03, a - 0.119, 0.028, 0.028, true)
+    b.bolt(m.brass, 2.319, 1.122, a, 0.029, 0.04)
+    b.box(m.dark, 2.459, 1.114, a, 0.218, 0.185, 0.124, 0.019)
+    b.box(m.satin, 2.488, 1.17, a, 0.234, 0.132, 0.042, 0.015)
+    b.box(m.black, 2.464, 1.195, a, 0.136, 0.035, 0.011)
+    b.bolt(m.satin, 2.396, 1.096, a + 0.119, 0.028, 0.028, true)
+    b.bolt(m.satin, 2.396, 1.096, a - 0.119, 0.028, 0.028, true)
   }
   b.finish(parent, 'Igniter and actuator ring')
 
   // A petal lives in its hinge space. All blades share these geometries.
   const prototype = new T.Group()
-  function sheet(
-    mat: Finish,
-    x: number,
-    end: number,
-    h: number,
-    H: number,
-    z: number,
-    Z: number,
-    angle = 0,
-  ) {
-    const g = grid(5, 2, (u, v) => {
-      const y = (u - 0.5) * T.MathUtils.lerp(h, H, v)
-      const radius = T.MathUtils.lerp(z, Z, v) - 0.48 * y * y
-      const px = T.MathUtils.lerp(x, end, v) - v * 0.061 * Math.abs(2 * u - 1) ** 6
-      return new T.Vector3(px, y, radius + 1).applyAxisAngle(axis, angle).sub(origin)
-    })
-    b.add(mat, g)
+  // One bevelled Blender master in hinge coordinates, reused by all 18 leaves.
+  for (const [finish, data] of Object.entries(feather)) {
+    const geometry = new T.BufferGeometry()
+    geometry.setAttribute('position', new T.Float32BufferAttribute(data.p.map(v => v / 100000), 3))
+    geometry.setAttribute('normal', new T.Float32BufferAttribute(data.n.map(v => v / 10000), 3))
+    geometry.normalizeNormals()
+    geometry.setIndex(data.i)
+    b.add(m[finish as keyof Alloys], geometry)
   }
-  const axis = new T.Vector3(1, 0, 0),
-    origin = new T.Vector3(0, 0, 1)
-  sheet(m.carbon, 0.05, 1.009, 0.374, 0.324, -0.075, -0.259, Math.PI / count)
-  sheet(m.bronze, 0.098, 1.069, 0.331, 0.262, -0.058, -0.233)
-  sheet(m.fin, 0.014, 1.069, 0.332, 0.263, 0.016, -0.199)
-  sheet(m.satin, 0.173, 0.924, 0.286, 0.217, -0.001, -0.159)
-  sheet(m.dark, 0.091, 0.805, 0.112, 0.073, 0.017, -0.109)
-  sheet(m.bronze, 0.844, 1.04, 0.249, 0.252, -0.143, -0.191)
-  sheet(m.bright, 1.04, 1.069, 0.252, 0.263, -0.191, -0.199)
-  sheet(m.satin, 1.069, 1.069, 0.263, 0.262, -0.199, -0.233)
-  for (const s of [-1, 1]) {
-    const side = s * 0.153
-    b.add(
-      m.dark,
-      grid(
-        2,
-        1,
-        (u, v) => new T.Vector3(1.008 * u, side * (1 - 0.158 * u), 0.015 - 0.212 * u - 0.039 * v - 0.011),
-      ),
-    )
-  }
-  const rod = new T.CylinderGeometry(0.023, 0.029, 0.704, 8)
-    .rotateZ(-Math.PI / 2)
-    .rotateY(0.268)
-    .translate(0.373, 0, -0.016)
-  b.add(m.bright, rod)
-  b.bolt(m.bronze, 0.725, -0.101, 0, 0.047, 0.048)
   b.finish(prototype, 'Feather')
+  // All 18 pivot brackets stay on the same bearing race, even when the
+  // nozzle is detached from the other modules in the exploded view.
+  const vector = assembly(parent, 'Nozzle hinge ring')
+  vector.position.x = hingeX
   const petals: T.Group[] = []
-  for (let i = 0; i < count; i++) {
-    const base = assembly(parent, 'Hinge ' + String(i + 1).padStart(2, '0'))
-    base.rotation.x = (i * tau) / count
-    base.position.x = 2.465
+  const saddleX = 0.645
+  const saddleZ = -0.043
+  const xAxis = new T.Vector3(1, 0, 0)
+  const yAxis = new T.Vector3(0, 1, 0)
+  const links = Array.from({ length: count }, (_, i) => {
+    const angle = (i * tau) / count
+    const id = String(i + 1).padStart(2, '0')
+    const base = assembly(vector, 'Hinge ' + id)
+    base.rotation.x = angle
     const leaf = prototype.clone()
-    leaf.name = 'Nozzle petal ' + String(i + 1).padStart(2, '0')
-    leaf.position.z = 1
+    leaf.name = 'Nozzle petal ' + id
+    leaf.position.z = hingeRadius
     base.add(leaf)
     petals.push(leaf)
+    const target = assembly(leaf, 'Blade actuator target ' + id)
+    target.position.set(saddleX, 0, saddleZ)
+    return {
+      leaf,
+      target,
+      fixed: polar(seatX, seatRadius, angle),
+      hinge: polar(hingeX, hingeRadius, angle),
+      rotation: base.quaternion,
+      cos: Math.cos(angle),
+      sin: Math.sin(angle),
+    }
+  })
+
+  function instances(name: string, geometry: T.BufferGeometry, finish: T.Material, n = count) {
+    const mesh = new T.InstancedMesh(geometry, finish, n)
+    mesh.name = 'Blade hydraulic ' + name
+    mesh.castShadow = mesh.receiveShadow = true
+    parent.add(mesh)
+    return mesh
   }
-  // Keep the local part coordinates intact for the coating shader while
-  // adding a real articulation pivot. Direct meshes are offset by the pivot
-  // in object space, so the final world transform stays unchanged at zero
-  // deflection. Petal hinge groups already carry the pivot in their position.
-  // Put the gimbal at the throat. The upstream heat shield ends here, so the
-  // interface stays closed while the long nozzle section articulates aft.
-  const pivot = 2.116
-  const vector = new T.Group()
-  vector.name = 'Nozzle vector gimbal'
-  vector.position.x = pivot
-  const children = parent.children.slice()
-  parent.add(vector)
-  for (const child of children) {
-    child.position.x -= pivot
-    vector.add(child)
+  const barrels = instances('pressure barrels', new T.CylinderGeometry(1, 1, 1, 16), m.dark)
+  const rods = instances('piston rods', new T.CylinderGeometry(1, 1, 1, 12), m.bright)
+  const joints = instances('spherical joints', new T.SphereGeometry(1, 12, 8), m.satin, count * 2)
+  const clevises = instances('clevises', new T.BoxGeometry(0.091, 0.097, 0.077), m.carbon, count * 2)
+  const pins = instances('pivot pins', new T.CylinderGeometry(0.02, 0.02, 0.176, 12), m.bright, count * 2)
+  const batches = [barrels, rods, joints, clevises, pins]
+  const matrix = new T.Matrix4()
+  const scale = new T.Vector3()
+  const pos = new T.Vector3()
+  const axis = new T.Vector3()
+  const rotation = new T.Quaternion()
+  const leafRotation = new T.Quaternion()
+  const moving = new T.Vector3()
+  const unit = new T.Vector3(1, 1, 1)
+
+  function bearing(i: number, point: T.Vector3, orientation: T.Quaternion, radius: number) {
+    joints.setMatrixAt(i, matrix.compose(point, orientation, scale.setScalar(radius)))
+    matrix.compose(point, orientation, unit)
+    clevises.setMatrixAt(i, matrix)
+    pins.setMatrixAt(i, matrix)
   }
-  return { petals, vector }
+  links.forEach(({ fixed, rotation }, i) => bearing(i, fixed, rotation, 0.05))
+
+  // The fixed eye, hinge and saddle form a triangle in each leaf's radial
+  // plane. Command the pin-to-pin distance, then solve for the leaf angle.
+  const dx = seatX - hingeX
+  const dz = seatRadius - hingeRadius
+  const sum = dx * dx + dz * dz + saddleX * saddleX + saddleZ * saddleZ
+  const product = 2 * Math.hypot(dx, dz) * Math.hypot(saddleX, saddleZ)
+  const offset = Math.atan2(dz, dx) - Math.atan2(saddleZ, saddleX)
+  const barrelLength = 0.314
+  const overlap = 0.023
+  const lipSpan = 1.069
+  const exitCenter = new T.Vector3()
+  const exhaustAxis = xAxis.clone()
+  let previousPower = NaN,
+    previousX = NaN,
+    previousY = NaN
+  function drive(power: number, x: number, y: number) {
+    if (power === previousPower && x === previousX && y === previousY) return
+    previousPower = power
+    previousX = x
+    previousY = y
+    // Common travel adjusts aperture. Differential travel tilts the exit
+    // in two axes. Limit diagonal commands to the same circular envelope.
+    const neutral = 0.102 - 0.129 * power
+    const common = Math.sqrt(sum - product * Math.cos(offset + neutral))
+    const stroke = 0.029 / Math.max(1, Math.hypot(x, y))
+    let up = 0,
+      side = 0
+    links.forEach((link, i) => {
+      const { fixed, leaf, target, hinge, cos, sin } = link
+      const length = common + stroke * (x * cos + y * sin)
+      const angle = Math.acos(T.MathUtils.clamp((sum - length * length) / product, -1, 1)) - offset
+      leaf.rotation.y = angle
+      leafRotation.multiplyQuaternions(link.rotation, leaf.quaternion)
+      moving.copy(target.position).applyQuaternion(leafRotation).add(hinge)
+      bearing(i + count, moving, leafRotation, 0.046)
+
+      // Work entirely in the exhaust module's local frame. The barrel is
+      // rigid and only the exposed length of the chrome rod changes.
+      axis.subVectors(moving, fixed).normalize()
+      rotation.setFromUnitVectors(yAxis, axis)
+      pos.copy(fixed).addScaledVector(axis, barrelLength / 2)
+      barrels.setMatrixAt(i, matrix.compose(pos, rotation, scale.set(0.034, barrelLength, 0.034)))
+      const exposed = length - barrelLength + overlap
+      pos.copy(moving).addScaledVector(axis, -exposed / 2)
+      rods.setMatrixAt(i, matrix.compose(pos, rotation, scale.set(0.019, exposed, 0.019)))
+
+      // Recover the exit centre from the first harmonic of the actual lip
+      // radii. Flame, spill light and sparks follow the same deflection.
+      const radius = hingeRadius - lipSpan * Math.sin(angle) - 0.202 * Math.cos(angle)
+      up -= radius * sin
+      side += radius * cos
+    })
+    exitCenter.set(hingeX + lipSpan, (2 * up) / count, (2 * side) / count)
+    exhaustAxis.set(lipSpan, exitCenter.y, exitCenter.z).normalize()
+    for (const batch of batches) {
+      batch.instanceMatrix.needsUpdate = true
+      batch.boundingSphere = null
+    }
+  }
+  return { petals, vector, drive, exhaustAxis, exitCenter }
 }

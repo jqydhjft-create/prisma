@@ -129,11 +129,19 @@ function Block({ block }: { block: ContentBlock }) {
   }
 }
 
-export function NoteReader({ post, onBack }: { post: Post; onBack: () => void }) {
+export function NoteReader({ post, onBack, desk }: { post: Post; desk?: boolean; onBack: () => void }) {
   // 进入文章时回到顶部（hash 路由不会自动重置滚动位置）
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
   }, [post.slug])
+  useLayoutEffect(() => {
+    if (!desk) return
+    const back = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onBack()
+    }
+    window.addEventListener('keydown', back)
+    return () => window.removeEventListener('keydown', back)
+  }, [desk, onBack])
 
   return (
     <main className="bg-[#05070d] min-h-screen px-4 md:px-6 py-8 md:py-12">
@@ -144,7 +152,7 @@ export function NoteReader({ post, onBack }: { post: Post; onBack: () => void })
           className="group inline-flex items-center gap-2 text-sm text-gray-400 hover:text-[#a8c9ff] transition-colors duration-200 mb-10"
         >
           <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform duration-200" />
-          <span>返回笔记列表</span>
+          <span>{desk ? '返回书桌' : '返回笔记列表'}</span>
         </button>
 
         {/* Meta */}
@@ -191,7 +199,7 @@ export function NoteReader({ post, onBack }: { post: Post; onBack: () => void })
             className="group inline-flex items-center gap-2 text-sm font-medium text-[#a8c9ff]"
           >
             <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform duration-200" />
-            <span>返回笔记列表</span>
+            <span>{desk ? '返回书桌' : '返回笔记列表'}</span>
           </button>
         </div>
       </article>

@@ -31,10 +31,15 @@ const types = {
   '.png': 'image/png',
   '.pdf': 'application/pdf',
   '.mp4': 'video/mp4',
+  '.glb': 'model/gltf-binary',
 }
 const files = ['mark.svg', 'ridge.webp', 'headset.webp', 'Lvsi-XR.pdf']
 for (const name of (await readdir('public/works')).sort()) {
   if (/^[\w-]+\.(webp|mp4|png)$/.test(name)) files.push('works/' + name)
+}
+
+for (const name of (await readdir('public/room')).sort()) {
+  if (/^[\w-]+\.(webp|mp4|glb)$/.test(name)) files.push('room/' + name)
 }
 
 const assets = []
@@ -64,5 +69,6 @@ const page = template
     () => assets.join('\n') + '\n<script>' + code.replace(/<\/script/gi, '<\\/script') + '</script>',
   )
 await mkdir('offline', { recursive: true })
-await writeFile('offline/Lvsi-XR.html', page)
-console.log('offline/Lvsi-XR.html', files.length, 'embedded files,', Buffer.byteLength(page), 'bytes')
+const destination = process.env.PORTABLE_FILE || 'offline/Lvsi-XR.html'
+await writeFile(destination, page)
+console.log(destination, files.length, 'embedded files,', Buffer.byteLength(page), 'bytes')

@@ -34,11 +34,7 @@ export function embers(uniforms: Record<string, T.IUniform>) {
         float radius=.636+.134*thrust+distance*(.014+.147*birth);
         vec2 radial=vec2(-sin(angle+spin),cos(angle+spin));
         vec2 slope=radial*(.014+.147*birth)+vec2(-radial.y,radial.x)*radius*(seed-.5)*.22;
-        vec3 p=vec3(3.548+distance,radial*radius);
-        // The particle mesh lives under the same nozzle gimbal as the flame.
-        // Convert the engine-space sample to the gimbal's local coordinates
-        // before applying its world transform.
-        p=(modelMatrix*vec4(p-vec3(2.116,0.,0.),1.)).xyz;
+        vec3 p=(modelMatrix*vec4(.109+distance,radial*radius,1.)).xyz;
         vec3 velocity=mat3(modelMatrix)*vec3(1.,slope);
         vec3 center=(viewMatrix*vec4(p,1.)).xyz;
         vec3 axis=mat3(viewMatrix)*velocity;

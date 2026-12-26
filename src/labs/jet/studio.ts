@@ -55,7 +55,14 @@ export function captureFinishes(
       const [plain, dock] = maps.get(mat)!
       finish = new CapturedFinish({ matcap: plain, side: mat.side })
       finish.name = mat.name
-      const kind = [alloys.white, alloys.carbon, alloys.black, alloys.bronze, alloys.blue].indexOf(mat)
+      const kinds: T.MeshStandardMaterial[] = [
+        alloys.white,
+        alloys.carbon,
+        alloys.black,
+        alloys.bronze,
+        alloys.blue,
+      ]
+      const kind = kinds.indexOf(mat)
       finish.onBeforeCompile = (shader) => {
         Object.assign(shader.uniforms, {
           vxPower: power,
